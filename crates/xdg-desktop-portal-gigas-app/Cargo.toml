@@ -18,7 +18,6 @@ tempfile.workspace = true
 
 [features]
 default = ["filechooser"]
-extra = ["xdg-desktop-portal-gigas-core/extra"]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
     "dep:tempfile",

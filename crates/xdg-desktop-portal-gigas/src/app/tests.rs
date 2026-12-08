@@ -1,46 +1,80 @@
+use std::io;
+
+use crate::settings::{Action, Settings, SystemPaths};
+
 use super::*;
 
-fn output(name: Option<&str>) -> String {
-    let mut out = Vec::new();
-    run(name, &mut out).unwrap();
-    String::from_utf8(out).unwrap()
-}
+struct FailingWriter(io::ErrorKind);
 
-#[test]
-fn greets_the_world_by_default() {
-    assert!(output(None).starts_with("Hello, world!\n"));
-}
-
-#[test]
-fn greets_the_name_given() {
-    assert!(output(Some("Ada")).starts_with("Hello, Ada!\n"));
-}
-
-#[test]
-fn prints_the_extra_greeting_only_with_the_feature() {
-    let out = output(Some("Ada"));
-    assert_eq!(out.contains("Hello again, Ada!"), cfg!(feature = "extra"));
-}
-
-/// A writer whose reader has gone away.
-struct Closed(io::ErrorKind);
-
-impl Write for Closed {
-    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-        Err(self.0.into())
+impl io::Write for FailingWriter {
+    fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+        Err(io::Error::from(self.0))
     }
+
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
-#[test]
-fn a_closed_output_is_not_an_error() {
-    assert!(run(None, &mut Closed(io::ErrorKind::BrokenPipe)).is_ok());
+fn sample_settings(root: &std::path::Path, action: Action) -> Settings {
+    let paths = SystemPaths {
+        config_dir: root.join("config"),
+        state_dir: root.join("state"),
+        home_dir: root.join("home"),
+    };
+    let mut settings = Settings::default_with_paths(&paths);
+    settings.action = action;
+    settings
 }
 
 #[test]
-fn other_write_errors_are_reported() {
-    let e = run(None, &mut Closed(io::ErrorKind::PermissionDenied)).unwrap_err();
-    assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
+fn print_config_writes_resolved_settings() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let settings = sample_settings(dir.path(), Action::PrintConfig);
+    let mut buf = Vec::new();
+    run(&settings, &mut buf).expect("print_config ok");
+    let out = String::from_utf8(buf).expect("utf8");
+    assert!(out.contains("log_level = \"warn\""));
+    if cfg!(feature = "filechooser") {
+        assert!(out.contains("[filechooser]"));
+        assert!(out.contains("script = \"chooser.sh\""));
+    }
+}
+
+#[test]
+fn closed_output_pipe_is_not_an_error_but_other_io_errors_surface() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let settings = sample_settings(dir.path(), Action::PrintConfig);
+
+    let mut broken = FailingWriter(io::ErrorKind::BrokenPipe);
+    assert!(run(&settings, &mut broken).is_ok());
+
+    let mut denied = FailingWriter(io::ErrorKind::PermissionDenied);
+    assert!(matches!(run(&settings, &mut denied), Err(CliError::Io(_))));
+}
+
+#[cfg(feature = "filechooser")]
+#[test]
+fn check_config_validates_configured_script() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let settings = sample_settings(dir.path(), Action::CheckConfig);
+    let mut buf = Vec::new();
+    // Missing script fails.
+    assert!(matches!(run(&settings, &mut buf), Err(CliError::App(_))));
+
+    // Create executable chooser script in app config dir.
+    let app_cfg = dir.path().join("config").join("xdg-desktop-portal-gigas");
+    fs::create_dir_all(&app_cfg).expect("mkdir");
+    let script = app_cfg.join("chooser.sh");
+    fs::write(&script, "#!/bin/sh\n").expect("write");
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let mut ok_buf = Vec::new();
+    run(&settings, &mut ok_buf).expect("check_config ok");
+    let out = String::from_utf8(ok_buf).expect("utf8");
+    assert!(out.contains("config: ok"));
+    assert!(out.contains(&script.display().to_string()));
 }

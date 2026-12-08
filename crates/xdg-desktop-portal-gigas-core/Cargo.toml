@@ -12,7 +12,6 @@ thiserror.workspace = true
 
 [features]
 default = ["filechooser"]
-extra = []
 filechooser = []
 
 [lints]

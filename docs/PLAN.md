@@ -188,7 +188,7 @@ Each step is one commit that leaves `scripts/gates.sh` green.
 
 ### 3. Binary crate: CLI, TOML config, settings, logging, and D-Bus daemon
 
-- [ ] 3.1 CLI, TOML config, settings, and logging: add `error/`, `cli/`, `config/`,
+- [x] 3.1 CLI, TOML config, settings, and logging: add `error/`, `cli/`, `config/`,
   `settings/`, `logger/`, `app/` (`--print-config`, `--check-config`), and
   `examples/config.toml`; unit tests verify `cli > config > defaults`, `deny_unknown_fields`,
   tilde expansion, and `examples/config.toml` == `Settings::default_with_paths`; done when
@@ -226,3 +226,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 1.1 Portal primitives, errors, and URI codec (`9e2e75d`): `CoreError`, `PortalResponse`, `PortalCapability`, `RequestHandle`, `sanitize_text`, RFC 3986 `file://` URI codec; placeholder `counter`/`greeting` kept until Milestone 2/3 replaces `-app` and binary.
 - [x] 1.2 FileChooser domain logic: feature-gated `filechooser/` (`StartDirMode`, `ChooserMode`, `ScriptInvocation`, `parse_chooser_output`, `paths` safety/collision rules); workspace crate deps set `default-features = false` so minimal builds truly disable `filechooser`.
 - [x] 2.1 Cancellation token, errors, and FileChooser use cases: `AppError`, `CancelToken`, `ScriptRunner` port + `StdScriptRunner`, script resolver, atomic `StateStore`, RAII `HelpFileGuard`, `FileChooserService` (`open_file`, `save_file`, `save_files`), and `FakeScriptRunner` tests (`dep:tracing` gated on `filechooser` for warning-free minimal builds).
+- [x] 3.1 CLI, TOML config, settings, and logging: added `cli/`, `config/`, `settings/`, `logger/`, `error/`, `app/` (`--print-config`, `--check-config`), and `examples/config.toml` verified against defaults; removed all template placeholder modules (`counter`, `greeting`, `clock`, `session`, `extra`).

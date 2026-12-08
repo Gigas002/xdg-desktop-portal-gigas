@@ -13,12 +13,13 @@ Arrows point from a crate to what it may depend on. Dependencies point down only
 ```mermaid
 flowchart TD
     subgraph frontends [Frontends: binaries]
-        cli[xdg-desktop-portal-gigas: the command line]
+        cli[xdg-desktop-portal-gigas: the portal daemon and CLI]
     end
     xdg_desktop_portal_gigas_app[xdg-desktop-portal-gigas-app: use cases, ports]
     xdg_desktop_portal_gigas_core[xdg-desktop-portal-gigas-core: domain, no IO]
 
     cli --> xdg_desktop_portal_gigas_app
+    cli --> xdg_desktop_portal_gigas_core
     xdg_desktop_portal_gigas_app --> xdg_desktop_portal_gigas_core
 ```
 
@@ -29,7 +30,7 @@ flowchart TD
 | ----- | ---------- | -------------- | ----------------------- |
 | `xdg-desktop-portal-gigas-core` | | | |
 | `xdg-desktop-portal-gigas-app` | `xdg-desktop-portal-gigas-core` | | |
-| `xdg-desktop-portal-gigas` | `xdg-desktop-portal-gigas-app` | | |
+| `xdg-desktop-portal-gigas` | `xdg-desktop-portal-gigas-app`, `xdg-desktop-portal-gigas-core` | | `clap`, `dirs`, `tokio`, `toml`, `tracing-subscriber`, `zbus` |
 <!-- crates:end -->
 
 - **Depends on**: the workspace crates a crate may use; **Tests also use**: the workspace
@@ -40,7 +41,7 @@ flowchart TD
   it; every other library (`serde`, `thiserror`, `tracing` ...) is free to use by the rules
   of ARCHITECTURE.md §10. The restricted libraries:
   <!-- restricted:begin -->
-  `clap`, `crossterm`, `dirs`, `ratatui`, `serde_json`, `toml`, `tracing-subscriber`
+  `clap`, `crossterm`, `dirs`, `ratatui`, `serde_json`, `tokio`, `toml`, `tracing-subscriber`, `zbus`
   <!-- restricted:end -->
   A project adds its own (a GUI toolkit, a database driver) to this list when it adopts
   them.
@@ -50,10 +51,10 @@ flowchart TD
 ## Who owns what
 
 | Concern | Owner | Never in |
-| ------- | ----- | -------- |
-| Domain rules, types and state | `xdg-desktop-portal-gigas-core` | anything with IO or UI |
-| Use cases (loading, a session, saving), IO on paths it is given, the ports (`Clock`) | `xdg-desktop-portal-gigas-app` | the core, the frontends (they call it) |
-| The command line: parsing, config, settings, logging, output | `xdg-desktop-portal-gigas` | libraries |
+| ------- | ------- | -------- |
+| Portal domain rules, URI encoding, script invocation model, output parsing | `xdg-desktop-portal-gigas-core` | anything with IO, D-Bus, or UI |
+| Portal use cases (`FileChooserService`), script resolution, state store, help-file lifecycle, `ScriptRunner` port | `xdg-desktop-portal-gigas-app` | the core, the binary's CLI/config/D-Bus wiring |
+| CLI, TOML config, settings resolution, logging, D-Bus server (`zbus`), process cancellation runner | `xdg-desktop-portal-gigas` | libraries |
 
 **Headless first**: everything the project does runs without a UI (the core and the use
 cases), so the command line, tests and any tool share it, and every frontend shows the same

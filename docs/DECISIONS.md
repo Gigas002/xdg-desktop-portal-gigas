@@ -148,3 +148,59 @@ boilerplate. **Alternatives**: Markdown issue templates (no required fields or s
 disabling blank issues (friction when GitHub Discussions isn't enabled), a checklist-free
 or heavyweight PR template. **Cost**: YAML forms only render as interactive forms on
 GitHub's web UI (CLI falls back to plain text), and default labels are ignored if deleted.
+
+---
+
+## 2026-12-08 Portal capability Cargo features (`filechooser`)
+
+**Decision**: Gate each portal implementation behind its own Cargo feature (`filechooser`,
+enabled in `default`) across `-core`, `-app`, and the binary crate. **Why**: The daemon
+starts with `FileChooser` only, with more portals planned later; per-capability features let
+users build minimal subsets and satisfy `ARCHITECTURE.md` §1.4. **Alternatives**: Always
+compiling all portals unconditionally (forces every future portal's dependencies into slim
+builds). **Cost**: Feature forwarding in workspace manifests and three-level gate testing.
+
+## 2026-12-08 Pure-Rust D-Bus with `zbus` and `tokio` in the binary crate
+
+**Decision**: Use `zbus` (6.6, `default-features = false`, features `tokio`, `service`,
+`proxy`, `tracing`) and `tokio` (1.x, features `macros`, `rt-multi-thread`, `signal`,
+`process`, `sync`) restricted to the binary crate `xdg-desktop-portal-gigas`. **Why**:
+`zbus` is pure Rust (no `libsystemd`/`libdbus` C bindings or `unsafe` code, keeping
+`unsafe_code = "forbid"` intact), actively maintained, and supports D-Bus name replacement
+and dynamic `org.freedesktop.impl.portal.Request` objects natively. Keeping `zbus` and
+`tokio` out of `-core` and `-app` keeps the library crates synchronous, lightweight, and
+deterministically testable without a D-Bus daemon or async runtime. **Alternatives**:
+`dbus-rs` (wraps `libdbus` C library), `zbus` default `async-io` runtime (still needs async
+child process cancellation and signal handling; `tokio` handles both cleanly). **Cost**:
+Async runtime and D-Bus stack compiled into the binary crate only.
+
+## 2026-12-08 Synchronous `ScriptRunner` port with `CancelToken`
+
+**Decision**: `xdg-desktop-portal-gigas-app` defines a synchronous `ScriptRunner` trait and
+a thread-safe `CancelToken` supporting immediate listener wakeup; the binary crate provides
+`TokioScriptRunner` using `tokio::process::Command` + `tokio::select!` (run on
+`spawn_blocking`), while `-app` also includes `StdScriptRunner` and tests use a hand-written
+`FakeScriptRunner`. **Why**: Allows `Request.Close` to immediately kill the running chooser
+subprocess in 100% safe Rust with zero polling sleeps and zero async dependencies in `-core`
+or `-app`. **Alternatives**: Async trait in `-app` (pulls async runtime/macros into `-app`),
+`libc::kill` (requires `unsafe`), polling `try_wait` with sleeps (violates §7.2). **Cost**:
+One `spawn_blocking` task per active file chooser dialog (negligible; user-interactive).
+
+## 2026-12-08 CLI, config, and logging crates (`clap`, `serde`, `toml`, `dirs`, `tracing`)
+
+**Decision**: Use `clap` (4.6, `derive`), `serde` (1.0, `derive`), `toml` (1.2), `dirs` (7.0),
+`tracing` (0.1), and `tracing-subscriber` (0.3, `fmt`, `env-filter`) with `clap`, `toml`,
+`dirs`, and `tracing-subscriber` restricted to the binary crate. **Why**: Standard, actively
+maintained Rust crates matching `ARCHITECTURE.md` §§3–5 and §14. **Alternatives**: Manual
+argument or TOML parsing (error-prone). **Cost**: Standard CLI/config build footprint in the
+binary crate.
+
+## 2026-12-08 `tempfile` at runtime for chooser output and atomic state writes
+
+**Decision**: Promote `tempfile` (3.x) from dev-only to an optional runtime dependency of
+`xdg-desktop-portal-gigas-app` (behind the `filechooser` feature). **Why**: Creates unique,
+permission-restricted (`0600`) temporary output files for chooser scripts (avoiding fixed
+`/tmp` paths and symlink races, §8.3) with RAII drop cleanup, and supports atomic temp-file
++ rename writes for `last_dir` state persistence. **Alternatives**: Predictable paths in
+`/tmp` like `/tmp/termfilechooser-<uid>.portal` (vulnerable to collisions across concurrent
+requests and `/tmp` races). **Cost**: Already in the workspace lockfile.

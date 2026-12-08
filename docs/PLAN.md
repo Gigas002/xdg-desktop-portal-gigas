@@ -178,7 +178,7 @@ Each step is one commit that leaves `scripts/gates.sh` green.
 
 ### 2. Use-case layer (`xdg-desktop-portal-gigas-app`)
 
-- [ ] 2.1 Cancellation token, errors, and FileChooser use cases: replace template
+- [x] 2.1 Cancellation token, errors, and FileChooser use cases: replace template
   `clock`/`session` placeholders with `error/`, `cancel/`, and feature-gated `filechooser/`
   (`ScriptRunner` port, `StdScriptRunner`, script resolver checking `~/.config/...` and
   executability, atomic `StateStore` for `last_dir`, `HelpFileGuard` RAII cleanup, and
@@ -225,3 +225,4 @@ Each step is one commit that leaves `scripts/gates.sh` green.
 Also note plan changes here, with the reason. Newest last. -->
 - [x] 1.1 Portal primitives, errors, and URI codec (`9e2e75d`): `CoreError`, `PortalResponse`, `PortalCapability`, `RequestHandle`, `sanitize_text`, RFC 3986 `file://` URI codec; placeholder `counter`/`greeting` kept until Milestone 2/3 replaces `-app` and binary.
 - [x] 1.2 FileChooser domain logic: feature-gated `filechooser/` (`StartDirMode`, `ChooserMode`, `ScriptInvocation`, `parse_chooser_output`, `paths` safety/collision rules); workspace crate deps set `default-features = false` so minimal builds truly disable `filechooser`.
+- [x] 2.1 Cancellation token, errors, and FileChooser use cases: `AppError`, `CancelToken`, `ScriptRunner` port + `StdScriptRunner`, script resolver, atomic `StateStore`, RAII `HelpFileGuard`, `FileChooserService` (`open_file`, `save_file`, `save_files`), and `FakeScriptRunner` tests (`dep:tracing` gated on `filechooser` for warning-free minimal builds).

@@ -17,6 +17,7 @@ xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core",
 
 tempfile = "3"
 thiserror = "2"
+tracing = "0.1"
 
 [workspace.lints.rust]
 missing_docs = "warn"

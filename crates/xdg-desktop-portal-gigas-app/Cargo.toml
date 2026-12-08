@@ -8,12 +8,22 @@ keywords.workspace = true
 repository.workspace = true
 
 [dependencies]
+tempfile = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing = { workspace = true, optional = true }
 xdg-desktop-portal-gigas-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [features]
 default = ["filechooser"]
 extra = ["xdg-desktop-portal-gigas-core/extra"]
-filechooser = ["xdg-desktop-portal-gigas-core/filechooser"]
+filechooser = [
+    "xdg-desktop-portal-gigas-core/filechooser",
+    "dep:tempfile",
+    "dep:tracing",
+]
 
 [lints]
 workspace = true

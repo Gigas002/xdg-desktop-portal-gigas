@@ -165,12 +165,12 @@ Each step is one commit that leaves `scripts/gates.sh` green.
 
 ### 1. Core domain layer (`xdg-desktop-portal-gigas-core`)
 
-- [ ] 1.1 Portal primitives, errors, and URI codec: add `error/`, `portal/`, `uri/` in
+- [x] 1.1 Portal primitives, errors, and URI codec: add `error/`, `portal/`, `uri/` in
   `xdg-desktop-portal-gigas-core` (removing template `counter`/`greeting` placeholders);
   tests cover percent-encoding/decoding (spaces, UTF-8, `#`, `?`, `%`, non-UTF-8 bytes,
   NUL rejection, relative path rejection) and `PortalResponse` / control-char sanitization;
   done when gates pass at all 3 levels.
-- [ ] 1.2 FileChooser domain logic: add `filechooser/` behind the `filechooser` Cargo
+- [x] 1.2 FileChooser domain logic: add `filechooser/` behind the `filechooser` Cargo
   feature (`StartDirMode`, `ChooserMode`, request structs, `ScriptInvocation` flags +
   `XDP_GIGAS_*` env builder, output parser, start-dir & save-filename resolution, unique
   help-file naming, `SaveFiles` path traversal protection); unit tests for every rule and
@@ -223,3 +223,5 @@ Each step is one commit that leaves `scripts/gates.sh` green.
 
 <!-- One line per landed step: `- [x] 1.1 <step> (<commit>): <note for later steps>`.
 Also note plan changes here, with the reason. Newest last. -->
+- [x] 1.1 Portal primitives, errors, and URI codec (`9e2e75d`): `CoreError`, `PortalResponse`, `PortalCapability`, `RequestHandle`, `sanitize_text`, RFC 3986 `file://` URI codec; placeholder `counter`/`greeting` kept until Milestone 2/3 replaces `-app` and binary.
+- [x] 1.2 FileChooser domain logic: feature-gated `filechooser/` (`StartDirMode`, `ChooserMode`, `ScriptInvocation`, `parse_chooser_output`, `paths` safety/collision rules); workspace crate deps set `default-features = false` so minimal builds truly disable `filechooser`.

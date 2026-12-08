@@ -14,8 +14,9 @@ xdg-desktop-portal-gigas-app.workspace = true
 tempfile.workspace = true
 
 [features]
-default = []
+default = ["filechooser"]
 extra = ["xdg-desktop-portal-gigas-app/extra"]
+filechooser = ["xdg-desktop-portal-gigas-app/filechooser"]
 
 [lints]
 workspace = true

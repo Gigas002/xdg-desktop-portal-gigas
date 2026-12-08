@@ -4,6 +4,8 @@
 
 pub mod counter;
 pub mod error;
+#[cfg(feature = "filechooser")]
+pub mod filechooser;
 pub mod greeting;
 pub mod portal;
 pub mod uri;

@@ -12,8 +12,8 @@ version = "0.1.0"
 
 [workspace.dependencies]
 # The workspace's own crates (docs/ARCHITECTURE.md §2, crates/README.md).
-xdg-desktop-portal-gigas-app = { path = "crates/xdg-desktop-portal-gigas-app", version = "0.1.0" }
-xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core", version = "0.1.0" }
+xdg-desktop-portal-gigas-app = { path = "crates/xdg-desktop-portal-gigas-app", version = "0.1.0", default-features = false }
+xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core", version = "0.1.0", default-features = false }
 
 tempfile = "3"
 thiserror = "2"

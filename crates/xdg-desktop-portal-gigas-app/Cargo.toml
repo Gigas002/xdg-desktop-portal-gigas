@@ -11,8 +11,9 @@ repository.workspace = true
 xdg-desktop-portal-gigas-core.workspace = true
 
 [features]
-default = []
+default = ["filechooser"]
 extra = ["xdg-desktop-portal-gigas-core/extra"]
+filechooser = ["xdg-desktop-portal-gigas-core/filechooser"]
 
 [lints]
 workspace = true

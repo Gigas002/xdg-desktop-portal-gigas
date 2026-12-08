@@ -1,0 +1,21 @@
+[package]
+name = "xdg-desktop-portal-gigas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description.workspace = true
+keywords.workspace = true
+repository.workspace = true
+
+[dependencies]
+xdg-desktop-portal-gigas-app.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+default = []
+extra = ["xdg-desktop-portal-gigas-app/extra"]
+
+[lints]
+workspace = true

@@ -1,19 +1,21 @@
 # xdg-desktop-portal-gigas
 
-xdg-desktop-portal-gigas's command line: a slim `main` (docs/ARCHITECTURE.md §1.2) over `xdg-desktop-portal-gigas-app`. It
-prints for scripts and pipes; the interactive frontend is `xdg-desktop-portal-gigas-tui`.
+Portal daemon and CLI binary for `xdg-desktop-portal-gigas`: a slim `main`
+([docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) §1.2) wiring `cli/`, `config/`,
+`settings/`, `logger/`, `dbus/`, and `app/` over `xdg-desktop-portal-gigas-app` and
+`xdg-desktop-portal-gigas-core`.
 
-May depend on: `xdg-desktop-portal-gigas-app` ([crates/README.md](../README.md)).
+May depend on: `xdg-desktop-portal-gigas-app`, `xdg-desktop-portal-gigas-core`, plus the
+restricted frontend/runtime libraries `clap`, `dirs`, `tokio`, `toml`,
+`tracing-subscriber`, and `zbus` ([crates/README.md](../README.md)).
 
 ```sh
-xdg-desktop-portal-gigas            # Hello, world!
-xdg-desktop-portal-gigas Ada        # Hello, Ada!
+xdg-desktop-portal-gigas                 # run D-Bus portal daemon
+xdg-desktop-portal-gigas --print-config  # inspect resolved TOML + CLI settings
+xdg-desktop-portal-gigas --check-config  # validate config and chooser script
 ```
 
-As the project grows, the binary gets the modules of ARCHITECTURE.md §4.2 (`cli/` with
-clap, `config/`, `settings/`, `logger/`, `commands/`) as it needs them; `app/` stays the
-place that runs the use case and writes to the `Write` it is given.
+Exit codes: `0` success or clean shutdown, `1` runtime/D-Bus/script error, `2` bad CLI
+usage or invalid/missing TOML config.
 
-Exit codes: 0 success (a closed stdout too), 1 the output couldn't be written.
-
-Features: `extra` (forwards `xdg-desktop-portal-gigas-app/extra`; prints a second greeting).
+Features: `filechooser` (enabled by default; forwards `filechooser` to `-app` and `-core`).

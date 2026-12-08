@@ -1,12 +1,18 @@
 # xdg-desktop-portal-gigas-core
 
-xdg-desktop-portal-gigas's domain: its rules, types and state. No IO (no files, terminal, network, clock or
-environment), no UI and no file formats, so every frontend and tool shares it and its tests
-need nothing but values.
+Pure domain layer for `xdg-desktop-portal-gigas`: portal primitives, URI codecs, and
+`FileChooser` rules. Performs no IO, no D-Bus communication, and no config loading.
 
 May depend on: no workspace crate ([crates/README.md](../README.md)).
 
-The template's placeholder domain: [`counter`](src/counter/mod.rs), a count bounded by a
-maximum, and [`greeting`](src/greeting/mod.rs). Replace them with the project's own.
+Modules:
+- [`error`](src/error/mod.rs): `CoreError` domain error enum.
+- [`portal`](src/portal/mod.rs): `PortalResponse`, `PortalCapability`, `RequestHandle`, and
+  `sanitize_text` control-character stripping.
+- [`uri`](src/uri/mod.rs): RFC 3986 `file://` URI percent-encoding/decoding over raw Unix
+  path bytes and D-Bus C-string byte array trimming.
+- [`filechooser`](src/filechooser/mod.rs) (`filechooser` feature): `StartDirMode`,
+  `ChooserMode`, request types, `ScriptInvocation` CLI-flag + `XDP_GIGAS_*` env builder,
+  output parser, start-dir precedence, and `SaveFile`/`SaveFiles` path safety rules.
 
-Features: `extra` (an extra greeting; shows how a feature is forwarded up the crates).
+Features: `filechooser` (enabled by default).

@@ -1,26 +1,21 @@
 # xdg-desktop-portal-gigas-app
 
-xdg-desktop-portal-gigas's use cases: everything a frontend does with the domain apart from drawing it and
-reading input (loading, a session in use, saving), shared by the CLI, the TUI and any later
-frontend, so none of them copies that logic. It owns the IO the domain needs, on paths and
-values it is given (never `Cli`, never a config file), and the **ports** frontends inject:
-what a test can't use for real sits behind a small trait with a real implementation and a
-hand-written fake (docs/ARCHITECTURE.md §7.7).
+Use-case layer and ports for `xdg-desktop-portal-gigas`: coordinates domain rules with
+filesystem and process ports while staying independent of CLI parsing, TOML configuration,
+and D-Bus transport.
 
 May depend on: `xdg-desktop-portal-gigas-core` ([crates/README.md](../README.md)).
 
-- [`clock`](src/clock/mod.rs): the `Clock` port, `SystemClock` and `ManualClock` (the fake
-  tests drive).
-- [`session`](src/session/mod.rs): a `Session` in use: the greeting, the counter, how long
-  it has been open by the clock it is given.
+Modules:
+- [`error`](src/error/mod.rs): `AppError` use-case error enum.
+- [`cancel`](src/cancel/mod.rs): thread-safe `CancelToken` with immediate cancellation
+  callbacks.
+- [`filechooser`](src/filechooser/mod.rs) (`filechooser` feature):
+  - `ScriptRunner` port and `StdScriptRunner` direct-exec implementation.
+  - `resolve_script`: locates and checks executable user scripts in configured directories.
+  - `StateStore`: atomic persistence of `last_dir` state.
+  - `HelpFileGuard`: `O_CREAT | O_EXCL` save placeholder file with RAII drop cleanup.
+  - `FileChooserService`: `open_file`, `save_file`, and `save_files` use cases.
 
-```rust
-use xdg_desktop_portal_gigas_app::{Clock, Session, SystemClock};
-
-let clock = SystemClock::start();
-let mut session = Session::new("world", 10, clock.now());
-session.increment();
-println!("{} ({:?})", session.greeting(), session.elapsed(clock.now()));
-```
-
-Features: `extra` (forwards `xdg-desktop-portal-gigas-core/extra`; adds `Session::extra_greeting`).
+Features: `filechooser` (enabled by default; forwards
+`xdg-desktop-portal-gigas-core/filechooser` and enables `tempfile` and `tracing`).

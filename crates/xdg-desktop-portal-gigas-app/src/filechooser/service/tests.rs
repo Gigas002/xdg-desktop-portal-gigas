@@ -1,3 +1,4 @@
+use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
 use crate::testing::{FakeBehavior, FakeScriptRunner};
@@ -194,5 +195,19 @@ fn script_failure_returns_app_error() {
             status: Some(2),
             ..
         }
+    ));
+}
+
+#[test]
+fn bounded_output_reader_rejects_oversized_chooser_output() {
+    // Regression: read_bounded_output previously did an unbounded fs::read of the script output.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = dir.path().join("huge.out");
+    fs::write(&out, vec![b'a'; 128]).expect("write");
+
+    assert!(read_bounded_output(&out, 128).is_ok());
+    assert!(matches!(
+        read_bounded_output(&out, 64),
+        Err(AppError::OutputTooLarge { max_bytes: 64, .. })
     ));
 }

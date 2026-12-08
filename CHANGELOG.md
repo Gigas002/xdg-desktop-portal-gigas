@@ -24,3 +24,8 @@ All notable changes to this project will be documented in this file.
   integration tests.
 - GitHub issue forms (`bug_report.yml`, `feature_request.yml`, `config.yml`) and pull
   request template (`.github/PULL_REQUEST_TEMPLATE.md`).
+
+### Fixed
+
+- Bound reads of chooser script output files (16 MiB) and `last_dir` state files (64 KiB)
+  to prevent unbounded memory allocation on malformed or oversized files.

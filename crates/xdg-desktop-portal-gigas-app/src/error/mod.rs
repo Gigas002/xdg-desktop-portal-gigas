@@ -79,6 +79,18 @@ pub enum AppError {
         source: io::Error,
     },
 
+    /// The chooser script's output file exceeded the safety size bound.
+    #[error(
+        "chooser output file '{}' exceeds maximum allowed size of {max_bytes} bytes",
+        path.display()
+    )]
+    OutputTooLarge {
+        /// Output file path.
+        path: PathBuf,
+        /// Maximum allowed bytes.
+        max_bytes: usize,
+    },
+
     /// Creating the temporary save help/placeholder file failed.
     #[error("failed to create save placeholder file '{}': {source}", path.display())]
     HelpFile {

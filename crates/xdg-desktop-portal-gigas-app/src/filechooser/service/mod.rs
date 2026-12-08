@@ -1,7 +1,8 @@
 //! `FileChooser` use-case service coordinating script resolution, state, help files, and execution.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use tempfile::NamedTempFile;
@@ -18,6 +19,9 @@ use crate::filechooser::help_file::HelpFileGuard;
 use crate::filechooser::resolver::resolve_script;
 use crate::filechooser::runner::ScriptRunner;
 use crate::filechooser::state::StateStore;
+
+/// Maximum bytes read from a chooser script's output file (16 MiB).
+pub const MAX_OUTPUT_FILE_BYTES: usize = 16 * 1024 * 1024;
 
 /// Runtime configuration for [`FileChooserService`] (plain values, no CLI or TOML types).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,10 +191,7 @@ impl<R: ScriptRunner> FileChooserService<R> {
             });
         }
 
-        let raw = fs::read(out_file.path()).map_err(|source| AppError::ReadOutput {
-            path: out_file.path().to_path_buf(),
-            source,
-        })?;
+        let raw = read_bounded_output(out_file.path(), MAX_OUTPUT_FILE_BYTES)?;
         let selected = parse_chooser_output(&raw, ChooserMode::Open, req.multiple)?;
         if selected.is_empty() {
             tracing::info!("OpenFile cancelled (empty chooser selection)");
@@ -271,10 +272,7 @@ impl<R: ScriptRunner> FileChooserService<R> {
             });
         }
 
-        let raw = fs::read(out_file.path()).map_err(|source| AppError::ReadOutput {
-            path: out_file.path().to_path_buf(),
-            source,
-        })?;
+        let raw = read_bounded_output(out_file.path(), MAX_OUTPUT_FILE_BYTES)?;
         let mut selected = parse_chooser_output(&raw, ChooserMode::Save, false)?;
         let Some(chosen) = selected.pop() else {
             tracing::info!("SaveFile cancelled (empty chooser selection)");
@@ -358,10 +356,7 @@ impl<R: ScriptRunner> FileChooserService<R> {
             });
         }
 
-        let raw = fs::read(out_file.path()).map_err(|source| AppError::ReadOutput {
-            path: out_file.path().to_path_buf(),
-            source,
-        })?;
+        let raw = read_bounded_output(out_file.path(), MAX_OUTPUT_FILE_BYTES)?;
         let mut selected = parse_chooser_output(&raw, ChooserMode::SaveFiles, false)?;
         let Some(chosen_dir) = selected.pop() else {
             tracing::info!("SaveFiles cancelled (empty chooser selection)");
@@ -384,6 +379,27 @@ impl<R: ScriptRunner> FileChooserService<R> {
         tracing::info!(count = uris.len(), "SaveFiles succeeded");
         Ok(FileChooserResult::success(uris))
     }
+}
+
+fn read_bounded_output(path: &Path, max_bytes: usize) -> Result<Vec<u8>, AppError> {
+    let file = File::open(path).map_err(|source| AppError::ReadOutput {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let mut buf = Vec::new();
+    file.take((max_bytes as u64).saturating_add(1))
+        .read_to_end(&mut buf)
+        .map_err(|source| AppError::ReadOutput {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    if buf.len() > max_bytes {
+        return Err(AppError::OutputTooLarge {
+            path: path.to_path_buf(),
+            max_bytes,
+        });
+    }
+    Ok(buf)
 }
 
 fn encode_paths(paths: &[PathBuf]) -> Result<Vec<String>, AppError> {

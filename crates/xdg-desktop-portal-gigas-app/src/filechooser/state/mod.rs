@@ -1,7 +1,7 @@
 //! Atomic persistence for the last selected directory (`last_dir`).
 
-use std::fs;
-use std::io::{self, Write};
+use std::fs::{self, File};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use tempfile::NamedTempFile;
@@ -9,6 +9,7 @@ use tempfile::NamedTempFile;
 use crate::error::AppError;
 
 const LAST_DIR_FILE: &str = "last_dir";
+const MAX_LAST_DIR_BYTES: usize = 64 * 1024;
 
 /// Stores FileChooser runtime state (such as `last_dir`) inside a given state directory.
 #[derive(Debug, Clone)]
@@ -31,11 +32,27 @@ impl StateStore {
     /// Returns [`AppError::StateIo`] if the state file exists but cannot be read.
     pub fn read_last_dir(&self) -> Result<Option<PathBuf>, AppError> {
         let path = self.state_dir.join(LAST_DIR_FILE);
-        let bytes = match fs::read(&path) {
-            Ok(b) => b,
+        let file = match File::open(&path) {
+            Ok(f) => f,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(source) => return Err(AppError::StateIo { path, source }),
         };
+
+        let mut bytes = Vec::new();
+        file.take((MAX_LAST_DIR_BYTES as u64).saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|source| AppError::StateIo {
+                path: path.clone(),
+                source,
+            })?;
+        if bytes.len() > MAX_LAST_DIR_BYTES {
+            tracing::warn!(
+                path = %path.display(),
+                max_bytes = MAX_LAST_DIR_BYTES,
+                "ignoring oversized last_dir state file"
+            );
+            return Ok(None);
+        }
 
         let mut slice = bytes.as_slice();
         while let Some(&last) = slice.last() {

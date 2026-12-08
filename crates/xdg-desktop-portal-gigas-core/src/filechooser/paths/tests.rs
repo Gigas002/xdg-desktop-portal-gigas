@@ -117,3 +117,17 @@ fn build_save_files_paths_rejects_excessive_count() {
         Err(CoreError::TooManyFiles { .. })
     ));
 }
+
+#[test]
+fn resolve_save_target_name_bounds_overlong_filenames_within_linux_name_max() {
+    // Regression: overlong current_name (>255 bytes) previously bypassed filename length limits
+    // and failed with ENAMETOOLONG when creating save placeholder files.
+    let long = format!("{}.txt", "я".repeat(200)); // 404 UTF-8 bytes
+    let resolved = resolve_save_target_name(None, Some(&long));
+    assert!(
+        resolved.len() <= 200,
+        "resolved length {} exceeded 200 bytes",
+        resolved.len()
+    );
+    assert!(resolved.ends_with(".txt"));
+}

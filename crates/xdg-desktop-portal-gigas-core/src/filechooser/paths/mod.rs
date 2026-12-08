@@ -151,6 +151,9 @@ where
     Ok(result)
 }
 
+const MAX_FILENAME_BYTES: usize = 200;
+const MAX_PRESERVED_EXT_BYTES: usize = 32;
+
 fn sanitize_filename(raw: &str) -> Option<String> {
     // Take only the last component after any '/' or '\' so traversal cannot escape target dir.
     let base = raw.rsplit(['/', '\\']).next()?;
@@ -159,7 +162,29 @@ fn sanitize_filename(raw: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
         return None;
     }
-    Some(trimmed.to_string())
+
+    if trimmed.len() <= MAX_FILENAME_BYTES {
+        return Some(trimmed.to_string());
+    }
+
+    // Truncate cleanly on a UTF-8 char boundary while preserving a short file extension so
+    // collision suffixes (_10000) still stay well under Linux NAME_MAX (255 bytes).
+    let (stem, ext) = split_stem_and_ext(trimmed);
+    let kept_ext = if ext.len() <= MAX_PRESERVED_EXT_BYTES {
+        ext
+    } else {
+        ""
+    };
+    let stem_budget = MAX_FILENAME_BYTES.saturating_sub(kept_ext.len());
+    let mut end = stem.len().min(stem_budget);
+    while end > 0 && !stem.is_char_boundary(end) {
+        end -= 1;
+    }
+    let truncated_stem = stem[..end].trim_end();
+    if truncated_stem.is_empty() {
+        return None;
+    }
+    Some(format!("{truncated_stem}{kept_ext}"))
 }
 
 fn split_stem_and_ext(filename: &str) -> (&str, &str) {

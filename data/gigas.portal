@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.gigas
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=wlroots;Hyprland;sway;niri;river;Wayfire;dwl;i3;bspwm;openbox

@@ -201,7 +201,7 @@ Each step is one commit that leaves `scripts/gates.sh` green.
 
 ### 4. Integration tests, portal templates, examples, hardening, and audit
 
-- [ ] 4.1 Integration tests and portal templates: add `data/gigas.portal`,
+- [x] 4.1 Integration tests and portal templates: add `data/gigas.portal`,
   `data/org.freedesktop.impl.portal.desktop.gigas.service.in`,
   `data/xdg-desktop-portal-gigas.service.in`, `examples/chooser.sh`, and end-to-end
   integration tests in `crates/xdg-desktop-portal-gigas/tests/` (CLI flags, config
@@ -228,3 +228,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 2.1 Cancellation token, errors, and FileChooser use cases: `AppError`, `CancelToken`, `ScriptRunner` port + `StdScriptRunner`, script resolver, atomic `StateStore`, RAII `HelpFileGuard`, `FileChooserService` (`open_file`, `save_file`, `save_files`), and `FakeScriptRunner` tests (`dep:tracing` gated on `filechooser` for warning-free minimal builds).
 - [x] 3.1 CLI, TOML config, settings, and logging: added `cli/`, `config/`, `settings/`, `logger/`, `error/`, `app/` (`--print-config`, `--check-config`), and `examples/config.toml` verified against defaults; removed all template placeholder modules (`counter`, `greeting`, `clock`, `session`, `extra`).
 - [x] 3.2 D-Bus server and FileChooser + Request interfaces: `zbus` 6.6 + `tokio` daemon (`org.freedesktop.impl.portal.desktop.gigas`), `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close` killing running scripts via `TokioScriptRunner`, `NameLost` + `SIGTERM`/`SIGINT` graceful shutdown.
+- [x] 4.1 Integration tests and portal templates: added `data/gigas.portal`, D-Bus and systemd service templates, executable `examples/chooser.sh`, expanded `tests/cli.rs`, and isolated private `dbus-daemon` integration tests (`tests/dbus_portal.rs`) covering `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close`, and `--replace` (passed `stress.sh 20`, 20 x 5 binaries, 0 failures).

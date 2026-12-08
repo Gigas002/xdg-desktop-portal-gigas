@@ -90,14 +90,7 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
 }
 
 fn run_daemon(settings: &Settings) -> Result<(), CliError> {
-    tracing::info!(
-        log_level = %settings.log_level,
-        replace = settings.replace,
-        "portal daemon startup requested"
-    );
-    Err(CliError::Dbus(
-        "D-Bus daemon backend is not wired yet".into(),
-    ))
+    crate::dbus::serve(settings)
 }
 
 fn format_capabilities() -> String {

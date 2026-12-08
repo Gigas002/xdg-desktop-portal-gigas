@@ -20,9 +20,11 @@ dirs = "7.0"
 serde = { version = "1.0", features = ["derive"] }
 tempfile = "3"
 thiserror = "2"
+tokio = { version = "1", default-features = false, features = ["io-util", "macros", "process", "rt-multi-thread", "signal", "sync"] }
 toml = "1.2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi"] }
+zbus = { version = "6.6", default-features = false, features = ["tokio", "service", "proxy", "tracing"] }
 
 [workspace.lints.rust]
 missing_docs = "warn"

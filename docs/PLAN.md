@@ -193,7 +193,7 @@ Each step is one commit that leaves `scripts/gates.sh` green.
   `examples/config.toml`; unit tests verify `cli > config > defaults`, `deny_unknown_fields`,
   tilde expansion, and `examples/config.toml` == `Settings::default_with_paths`; done when
   gates pass at all 3 levels.
-- [ ] 3.2 D-Bus server and `FileChooser` + `Request` interfaces: add `dbus/` (`zbus` 6.6
+- [x] 3.2 D-Bus server and `FileChooser` + `Request` interfaces: add `dbus/` (`zbus` 6.6
   session/custom bus connection, `--replace`, `NameLost` + SIGTERM/SIGINT graceful exit,
   `Request.Close` cancellation, `TokioScriptRunner`, and `FileChooser` `OpenFile`,
   `SaveFile`, `SaveFiles` with `ay`/`aay` vardict decoding); unit tests for option parsing
@@ -227,3 +227,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 1.2 FileChooser domain logic: feature-gated `filechooser/` (`StartDirMode`, `ChooserMode`, `ScriptInvocation`, `parse_chooser_output`, `paths` safety/collision rules); workspace crate deps set `default-features = false` so minimal builds truly disable `filechooser`.
 - [x] 2.1 Cancellation token, errors, and FileChooser use cases: `AppError`, `CancelToken`, `ScriptRunner` port + `StdScriptRunner`, script resolver, atomic `StateStore`, RAII `HelpFileGuard`, `FileChooserService` (`open_file`, `save_file`, `save_files`), and `FakeScriptRunner` tests (`dep:tracing` gated on `filechooser` for warning-free minimal builds).
 - [x] 3.1 CLI, TOML config, settings, and logging: added `cli/`, `config/`, `settings/`, `logger/`, `error/`, `app/` (`--print-config`, `--check-config`), and `examples/config.toml` verified against defaults; removed all template placeholder modules (`counter`, `greeting`, `clock`, `session`, `extra`).
+- [x] 3.2 D-Bus server and FileChooser + Request interfaces: `zbus` 6.6 + `tokio` daemon (`org.freedesktop.impl.portal.desktop.gigas`), `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close` killing running scripts via `TokioScriptRunner`, `NameLost` + `SIGTERM`/`SIGINT` graceful shutdown.

@@ -3,6 +3,7 @@
 mod app;
 mod cli;
 mod config;
+mod dbus;
 mod error;
 mod logger;
 mod settings;

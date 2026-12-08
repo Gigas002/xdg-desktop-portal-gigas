@@ -208,7 +208,7 @@ Each step is one commit that leaves `scripts/gates.sh` green.
   precedence, and live private `dbus-daemon` tests exercising `OpenFile`, `SaveFile`,
   `SaveFiles`, and `Request.Close` cancellation); done when gates + `scripts/stress.sh 20`
   pass.
-- [ ] 4.2 Hardening, documentation pass, and audit: verify `ARCHITECTURE.md` §8 checklist,
+- [x] 4.2 Hardening, documentation pass, and audit: verify `ARCHITECTURE.md` §8 checklist,
   update root and crate READMEs + `CHANGELOG.md`, run manual scratch-HOME verification,
   complete `docs/agents/AUDIT.md` → `docs/AUDIT.md`, and run release-prep checks (no tag).
 
@@ -229,3 +229,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 3.1 CLI, TOML config, settings, and logging: added `cli/`, `config/`, `settings/`, `logger/`, `error/`, `app/` (`--print-config`, `--check-config`), and `examples/config.toml` verified against defaults; removed all template placeholder modules (`counter`, `greeting`, `clock`, `session`, `extra`).
 - [x] 3.2 D-Bus server and FileChooser + Request interfaces: `zbus` 6.6 + `tokio` daemon (`org.freedesktop.impl.portal.desktop.gigas`), `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close` killing running scripts via `TokioScriptRunner`, `NameLost` + `SIGTERM`/`SIGINT` graceful shutdown.
 - [x] 4.1 Integration tests and portal templates: added `data/gigas.portal`, D-Bus and systemd service templates, executable `examples/chooser.sh`, expanded `tests/cli.rs`, and isolated private `dbus-daemon` integration tests (`tests/dbus_portal.rs`) covering `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close`, and `--replace` (passed `stress.sh 20`, 20 x 5 binaries, 0 failures).
+- [x] 4.2 Hardening, docs, and audit (`da61567`, `9c063ca`, `904684f`, `f438e62`): updated root/crate READMEs and `CHANGELOG.md`, verified release binary (`4.0 MB`, `1.12 ms` `--print-config`), fixed 3 audit findings (bounded file reads, 200-byte filename cap avoiding `ENAMETOOLONG`, `--print-config` escaping), recorded coverage (`72.33%` lines), and wrote `docs/AUDIT.md`.

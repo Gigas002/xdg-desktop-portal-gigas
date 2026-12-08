@@ -8,12 +8,12 @@ license = "GPL-3.0-or-later"
 description = "Extensible XDG Desktop Portal backend with script-driven terminal file chooser"
 keywords = []
 repository = "https://github.com/Gigas002/xdg-desktop-portal-gigas"
-version = "0.1.0"
+version = "0.1.1"
 
 [workspace.dependencies]
 # The workspace's own crates (docs/ARCHITECTURE.md §2, crates/README.md).
-xdg-desktop-portal-gigas-app = { path = "crates/xdg-desktop-portal-gigas-app", version = "0.1.0", default-features = false }
-xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core", version = "0.1.0", default-features = false }
+xdg-desktop-portal-gigas-app = { path = "crates/xdg-desktop-portal-gigas-app", version = "0.1.1", default-features = false }
+xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core", version = "0.1.1", default-features = false }
 
 clap = { version = "4.6", features = ["derive"] }
 dirs = "7.0"

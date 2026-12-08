@@ -31,3 +31,4 @@ All notable changes to this project will be documented in this file.
   to prevent unbounded memory allocation on malformed or oversized files.
 - Cap sanitized `SaveFile` and `SaveFiles` filenames to 200 UTF-8 bytes (preserving short
   extensions) to prevent `ENAMETOOLONG` errors when creating save placeholder files.
+- Escape quotes and control characters when printing settings via `--print-config`.

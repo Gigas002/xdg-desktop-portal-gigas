@@ -78,3 +78,25 @@ fn check_config_validates_configured_script() {
     assert!(out.contains("config: ok"));
     assert!(out.contains(&script.display().to_string()));
 }
+
+#[cfg(feature = "filechooser")]
+#[test]
+fn print_config_escapes_quotes_and_terminal_control_characters() {
+    // Regression: print_config previously interpolated env values directly into `"..."`, emitting
+    // raw ANSI escape sequences and unescaped quotes to stdout.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut settings = sample_settings(dir.path(), Action::PrintConfig);
+    settings
+        .filechooser
+        .extra_env
+        .insert("TERM_TEST".into(), "foot -T \"hi\"\x1b]0;pwn\x07".into());
+
+    let mut buf = Vec::new();
+    run(&settings, &mut buf).expect("print_config ok");
+    let out = String::from_utf8(buf).expect("utf8");
+    assert!(
+        !out.contains('\x1b') && !out.contains('\x07'),
+        "raw terminal control characters leaked into stdout: {out:?}"
+    );
+    assert!(out.contains(r#"TERM_TEST = "foot -T \"hi\"\u{1b}]0;pwn\u{7}""#));
+}

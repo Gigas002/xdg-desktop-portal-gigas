@@ -39,26 +39,30 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         let fc = &settings.filechooser;
         writeln!(out)?;
         writeln!(out, "[filechooser]")?;
-        writeln!(out, "script = \"{}\"", fc.script.display())?;
+        writeln!(out, "script = {:?}", fc.script.display().to_string())?;
         writeln!(
             out,
             "script_dirs = [{}]",
             fc.script_dirs
                 .iter()
-                .map(|p| format!("\"{}\"", p.display()))
+                .map(|p| format!("{:?}", p.display().to_string()))
                 .collect::<Vec<_>>()
                 .join(", ")
         )?;
-        writeln!(out, "default_dir = \"{}\"", fc.default_dir.display())?;
-        writeln!(out, "state_dir = \"{}\"", fc.state_dir.display())?;
-        writeln!(out, "open_mode = \"{}\"", fc.open_mode)?;
-        writeln!(out, "save_mode = \"{}\"", fc.save_mode)?;
+        writeln!(
+            out,
+            "default_dir = {:?}",
+            fc.default_dir.display().to_string()
+        )?;
+        writeln!(out, "state_dir = {:?}", fc.state_dir.display().to_string())?;
+        writeln!(out, "open_mode = {:?}", fc.open_mode.as_str())?;
+        writeln!(out, "save_mode = {:?}", fc.save_mode.as_str())?;
         writeln!(out, "create_help_file = {}", fc.create_help_file)?;
         if !fc.extra_env.is_empty() {
             writeln!(out)?;
             writeln!(out, "[filechooser.env]")?;
             for (k, v) in &fc.extra_env {
-                writeln!(out, "{k} = \"{v}\"")?;
+                writeln!(out, "{k} = {v:?}")?;
             }
         }
     }

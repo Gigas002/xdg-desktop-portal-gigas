@@ -1,66 +1,162 @@
-# rust-template
+# xdg-desktop-portal-gigas
 
-Template for rust projects. Configures:
+An extensible Linux [`xdg-desktop-portal`](https://github.com/flatpak/xdg-desktop-portal)
+backend written in Rust, configured in TOML.
 
-- typos checks via `.typos.toml`: run `typos .`
-- MIT `LICENSE` file (`<YEAR>` and `<OWNER>` to fill in)
-- `deny.toml` with permissive licenses, advisories, wildcard and source bans: run `cargo deny check`
-- ready to use `CHANGELOG` file
-- a layered workspace in `crates/` (`crates/README.md` holds the rules, checked by a gate):
-    - `skel-core`: the domain, no IO
-    - `skel-app`: the use cases every frontend shares, and the ports they inject (`Clock`)
-    - `skel`: the command line
-    - `skel-tui-ui`: the terminal design system (tokens, atoms, molecules), no domain logic
-    - `skel-tui`: a working ratatui frontend: the loop with an injected clock and key
-      source, a screen split into state, view model and view, a widget, all tested
-      without a terminal
-- basic `.gitignore` file
-- empty `examples/` directory for config/theme/etc examples
-- `docs/ARCHITECTURE.md` (layers, UI architecture, rules) and `docs/DECISIONS.md` (why things are the way they are)
-- weekly dependabot updates via `.github/dependabot.yml`, grouped into one pull request
-- GitHub issue forms (`.github/ISSUE_TEMPLATE/`) and pull request template (`.github/PULL_REQUEST_TEMPLATE.md`)
-- CI/CD jobs handled by GitHub Actions via `.github/workflows`
-    - three build jobs: minimal (`--no-default-features`), normal, full (`--all-features`) via `build.yml`
-    - deny check job via `deny.yml`, on every push and daily
-    - automated deploy to GitHub releases and crates.io on new tag pushes
-    - automated crates.io `doc` build checks via `doc.yml`
-    - formatters checks: fmt, clippy-minimal (`--no-default-features`), clippy-normal, clippy-full (`--all-features`) via `lint.yml`
-    - typos check via `typos.yml`
-    - automated tests checks with `codecov` coverage reports:  via `test.yml`
+Currently implements the `org.freedesktop.impl.portal.FileChooser` backend (`OpenFile`,
+`SaveFile`, `SaveFiles`, and `org.freedesktop.impl.portal.Request.Close` cancellation) by
+invoking user-provided scripts in `~/.config/xdg-desktop-portal-gigas/` — no terminal
+emulator or file manager is hardcoded in the binary. Each portal capability is gated behind
+its own Cargo feature (`filechooser` in `default`) so additional portals can be added
+cleanly over time.
 
-## Scripts
+## Features
 
-- `scripts/init.sh NAME [--ui tui|none] [--description TEXT] [--owner NAME] [--license SPDX]`:
-  names a new project in one step (see below)
-- `scripts/gates.sh`: every check the workflows run, locally (fmt, typos, crate rules,
-  deny, clippy and tests at three feature levels, docs); `scripts/gates.sh clippy full`
-  runs one of them
-- `scripts/check_crates.py`: checks every manifest against `crates/README.md`
-- `scripts/stress.sh 20`: every test binary 20 times in parallel, to catch flaky tests
-- `scripts/coverage.sh`: coverage summary via `cargo-llvm-cov`
-- `scripts/measure.py`: wall time and peak memory of commands, before vs after
+- Full `org.freedesktop.impl.portal.FileChooser` support:
+  - `OpenFile` (single file, multiple files, directory selection)
+  - `SaveFile` (with optional temporary save placeholder/help file and RAII cleanup)
+  - `SaveFiles` (batch directory selection with traversal sanitization and collision avoidance)
+- Immediate subprocess cancellation on `org.freedesktop.impl.portal.Request.Close`
+- Script-driven: calls your executable script in `~/.config/xdg-desktop-portal-gigas/` with
+  structured `XDP_GIGAS_*` environment variables and explicit CLI flags (never through a
+  shell string)
+- Starting directory modes (`suggested`, `default`, `last` persisted atomically in
+  `$XDG_STATE_HOME/xdg-desktop-portal-gigas/last_dir`)
+- Strict TOML configuration (`deny_unknown_fields`) with `CLI > config.toml > defaults`
+  precedence
+- Pure-Rust D-Bus (`zbus`, `#![forbid(unsafe_code)]`), `--replace` / `NameLost` handover,
+  and graceful `SIGTERM`/`SIGINT` shutdown
 
-Tools: `typos-cli`, `cargo-deny`, `cargo-llvm-cov` (coverage), Python 3 (`check_crates.py`, `measure.py`).
+## Install
 
-## Requires manual changes
+### Build from source
 
-Run `scripts/init.sh NAME` once after creating a repository from the template: the
-`crates/skel*` crates become `NAME-core`, `NAME-app`, `NAME`, `NAME-tui-ui` and `NAME-tui`
-(`--ui none` drops the last two and their rules), and the crate lists, Cargo metadata,
-LICENSE and README follow. It doesn't commit; review `git status`. Or look for `TODO`
-markers and replace them with your data by hand:
+```sh
+cargo build --release
+```
 
-- `test.yml`: specify projects for `codecov` job
-- `deploy.yml`: binary and library crates paths to build and publish
+Install the binary (typically into `/usr/local/libexec` or `/usr/lib`) and the integration
+files from [`data/`](data/):
 
-## Required environment variables
+```sh
+install -Dm755 target/release/xdg-desktop-portal-gigas /usr/local/libexec/xdg-desktop-portal-gigas
+install -Dm644 data/gigas.portal /usr/share/xdg-desktop-portal/portals/gigas.portal
+sed 's|@libexecdir@|/usr/local/libexec|g' data/org.freedesktop.impl.portal.desktop.gigas.service.in \
+  > /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.gigas.service
+sed 's|@libexecdir@|/usr/local/libexec|g' data/xdg-desktop-portal-gigas.service.in \
+  > /usr/lib/systemd/user/xdg-desktop-portal-gigas.service
+```
 
-- `CARGO_REGISTRY_TOKEN` for `deploy` job to crates.io
-- `CODECOV_TOKEN` for code coverage reports on `test` job
+Configure `xdg-desktop-portal` to prefer `gigas` for `FileChooser` in
+`~/.config/xdg-desktop-portal/portals.conf`:
 
-## Coding agents (optional)
+```ini
+[preferred]
+org.freedesktop.impl.portal.FileChooser=gigas
+```
 
-`AGENTS.md`, `CLAUDE.md`, `.claude/` and `docs/agents/` describe how coding agents should
-work in a project made from this template: plan, build, audit, release. They ask every
-open question up front, through a question selector whose options explain their pros and
-cons. Nothing else depends on them; delete them if you don't use agents.
+Then restart the portal service:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user restart xdg-desktop-portal.service
+```
+
+## Configuration
+
+Copy [`examples/config.toml`](examples/config.toml) to
+`~/.config/xdg-desktop-portal-gigas/config.toml` and copy
+[`examples/chooser.sh`](examples/chooser.sh) to
+`~/.config/xdg-desktop-portal-gigas/chooser.sh` (`chmod +x`), then customize `chooser.sh`
+for your preferred terminal and file manager.
+
+| Key | Default | Meaning | CLI override |
+| --- | ------- | ------- | ------------ |
+| `log_level` | `"warn"` | Log verbosity: `error`, `warn`, `info`, `debug`, `trace` | `-l, --log-level` |
+| `filechooser.script` | `"chooser.sh"` | Script filename (searched in `~/.config/xdg-desktop-portal-gigas/` then `.../scripts/`) or explicit path (`~` supported) | — |
+| `filechooser.default_dir` | `"~"` | Fallback directory when suggested or last directory is unavailable | — |
+| `filechooser.open_mode` | `"suggested"` | Starting directory mode for `OpenFile`: `suggested`, `default`, `last` | — |
+| `filechooser.save_mode` | `"suggested"` | Starting directory mode for `SaveFile`/`SaveFiles`: `suggested`, `default`, `last` | — |
+| `filechooser.create_help_file` | `true` | Create a temporary placeholder file with save instructions for `SaveFile` | — |
+| `filechooser.env` | `{}` | Extra environment variables passed to the chooser script | — |
+
+Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
+ignored.
+
+## Chooser script contract
+
+The portal invokes your script directly (`execve`, never via a shell) and passes both
+structured environment variables and matching CLI flags so you can consume whichever is
+easiest in your script language.
+
+### Environment variables
+
+| Variable | Values | Meaning |
+| -------- | ------ | ------- |
+| `XDP_GIGAS_MODE` | `open` \| `save` \| `save-files` | Portal operation |
+| `XDP_GIGAS_MULTIPLE` | `1` \| `0` | Multiple selection allowed (`OpenFile`) |
+| `XDP_GIGAS_DIRECTORY` | `1` \| `0` | Directory selection (`OpenFile --directory` or `SaveFiles`) |
+| `XDP_GIGAS_SAVE` | `1` \| `0` | `1` for `SaveFile`, `0` otherwise |
+| `XDP_GIGAS_PATH` | absolute path | Start directory (`open`/`save-files`) or suggested target path (`save`) |
+| `XDP_GIGAS_OUT` | absolute path | Private temp file where your script writes selected path(s) |
+| `XDP_GIGAS_TITLE` | string | Sanitized dialog title from the requesting app |
+| `XDP_GIGAS_APP_ID` | string | Sanitized application ID from the requesting app |
+| `XDP_GIGAS_CURRENT_NAME` | string | Suggested filename (`SaveFile`), empty otherwise |
+| `XDP_GIGAS_ACCEPT_LABEL` | string | Optional custom accept label, empty otherwise |
+| `XDP_GIGAS_DEBUG` | `1` \| `0` | `1` when log level is `debug` or `trace` |
+
+Any key-value pairs under `[filechooser.env]` are also exported (with `XDP_GIGAS_*`
+contract variables taking precedence).
+
+### CLI flags passed to the script
+
+```text
+--mode <open|save|save-files> --path <path> --out <out_file> \
+  [--multiple] [--directory] [--save] [--title <title>] [--app-id <id>] [--debug]
+```
+
+### Output contract
+
+- Write selected absolute path(s), one per line, to `$XDP_GIGAS_OUT` (`--out`).
+- Exit `0` with an empty `$XDP_GIGAS_OUT` to cancel the dialog (`response = 1`).
+- Exiting non-zero logs stderr and returns portal failure (`response = 2`).
+- If the calling application invokes `Request.Close`, the daemon terminates the running
+  script immediately and returns `response = 1`.
+
+## Usage & CLI flags
+
+```sh
+xdg-desktop-portal-gigas                     # run D-Bus portal daemon
+xdg-desktop-portal-gigas -r -l debug         # replace running instance with debug logs
+xdg-desktop-portal-gigas --print-config      # print resolved effective settings
+xdg-desktop-portal-gigas --check-config      # validate config and chooser script
+xdg-desktop-portal-gigas -c /path/to.toml    # use explicit config file
+xdg-desktop-portal-gigas --no-config         # ignore default config file
+```
+
+### Exit codes
+
+- `0`: success or clean shutdown (`SIGTERM`, `SIGINT`, or D-Bus `NameLost`)
+- `1`: runtime, D-Bus, or script validation failure
+- `2`: invalid CLI usage or missing/invalid TOML configuration
+
+## Cargo features
+
+- `filechooser` (enabled in `default`): compiles the `FileChooser` domain, use cases, and
+  D-Bus interface. Building with `--no-default-features` compiles the core daemon shell
+  without `FileChooser`.
+
+## Development
+
+```sh
+scripts/gates.sh      # every check CI runs: fmt, typos, crate rules, deny, clippy and tests x3, docs
+scripts/stress.sh 20  # every test binary 20 times in parallel
+```
+
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes the layout and rules;
+[`crates/README.md`](crates/README.md) documents the crates and allowed dependencies;
+[`docs/DECISIONS.md`](docs/DECISIONS.md) records design and dependency choices.
+
+## License
+
+`GPL-3.0-or-later`, see [LICENSE](LICENSE).

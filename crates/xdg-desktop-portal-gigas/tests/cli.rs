@@ -1,0 +1,148 @@
+//! CLI integration tests running the real `xdg-desktop-portal-gigas` binary in an isolated HOME.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_xdg-desktop-portal-gigas")
+}
+
+#[test]
+fn print_config_works_in_isolated_home_and_exits_0() {
+    let home = tempfile::tempdir().expect("tempdir");
+    let out = Command::new(bin())
+        .arg("--print-config")
+        .env_clear()
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env("XDG_STATE_HOME", home.path().join(".local/state"))
+        .output()
+        .expect("run binary");
+
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).expect("utf8 stdout");
+    assert!(stdout.contains("log_level = \"warn\""));
+    if cfg!(feature = "filechooser") {
+        assert!(stdout.contains("script = \"chooser.sh\""));
+    }
+}
+
+#[test]
+fn cli_flag_overrides_config_file_and_no_config_skips_default() {
+    let home = tempfile::tempdir().expect("tempdir");
+    let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+    fs::create_dir_all(&app_cfg).expect("mkdir");
+    fs::write(app_cfg.join("config.toml"), "log_level = \"info\"\n").expect("write cfg");
+
+    let from_file = Command::new(bin())
+        .arg("--print-config")
+        .env_clear()
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .output()
+        .expect("run with default cfg");
+    assert!(from_file.status.success());
+    assert!(String::from_utf8_lossy(&from_file.stdout).contains("log_level = \"info\""));
+
+    let overridden = Command::new(bin())
+        .args(["--log-level", "debug", "--print-config"])
+        .env_clear()
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .output()
+        .expect("run with override");
+    assert!(overridden.status.success());
+    assert!(String::from_utf8_lossy(&overridden.stdout).contains("log_level = \"debug\""));
+
+    let skipped = Command::new(bin())
+        .args(["--no-config", "--print-config"])
+        .env_clear()
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .output()
+        .expect("run with no-config");
+    assert!(skipped.status.success());
+    assert!(String::from_utf8_lossy(&skipped.stdout).contains("log_level = \"warn\""));
+}
+
+#[test]
+fn missing_explicit_config_and_invalid_toml_exit_2() {
+    let home = tempfile::tempdir().expect("tempdir");
+
+    let missing = Command::new(bin())
+        .args([
+            "--config",
+            &home.path().join("nope.toml").to_string_lossy(),
+            "--print-config",
+        ])
+        .env_clear()
+        .env("HOME", home.path())
+        .output()
+        .expect("run missing config");
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("nope.toml"));
+
+    let bad_cfg = home.path().join("bad.toml");
+    fs::write(&bad_cfg, "unknown_key = true\n").expect("write bad toml");
+    let bad = Command::new(bin())
+        .args(["--config", &bad_cfg.to_string_lossy(), "--print-config"])
+        .env_clear()
+        .env("HOME", home.path())
+        .output()
+        .expect("run bad config");
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("unknown_key"));
+}
+
+#[test]
+fn example_config_and_example_chooser_script_are_valid() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let example_cfg = repo_root.join("examples/config.toml");
+    let example_script = repo_root.join("examples/chooser.sh");
+
+    // Verify POSIX shell syntax of examples/chooser.sh.
+    let syntax = Command::new("sh")
+        .arg("-n")
+        .arg(&example_script)
+        .output()
+        .expect("run sh -n");
+    assert!(
+        syntax.status.success(),
+        "examples/chooser.sh syntax error: {}",
+        String::from_utf8_lossy(&syntax.stderr)
+    );
+
+    // Copy examples into an isolated HOME and run --check-config.
+    let home = tempfile::tempdir().expect("tempdir");
+    let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+    fs::create_dir_all(&app_cfg).expect("mkdir");
+    fs::copy(&example_cfg, app_cfg.join("config.toml")).expect("copy config");
+    let dst_script = app_cfg.join("chooser.sh");
+    fs::copy(&example_script, &dst_script).expect("copy script");
+    #[cfg(unix)]
+    fs::set_permissions(&dst_script, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let check = Command::new(bin())
+        .arg("--check-config")
+        .env_clear()
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env("XDG_STATE_HOME", home.path().join(".local/state"))
+        .output()
+        .expect("run --check-config");
+    assert!(
+        check.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+    let stdout = String::from_utf8(check.stdout).expect("utf8");
+    assert!(stdout.contains("config: ok"));
+}

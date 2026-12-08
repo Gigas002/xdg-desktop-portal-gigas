@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.gigas
+Exec=@libexecdir@/xdg-desktop-portal-gigas
+SystemdService=xdg-desktop-portal-gigas.service

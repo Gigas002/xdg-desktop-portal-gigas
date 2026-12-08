@@ -1,0 +1,18 @@
+[package]
+name = "xdg-desktop-portal-gigas-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "xdg-desktop-portal-gigas's domain: rules and state, no IO"
+keywords.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[features]
+default = ["filechooser"]
+filechooser = []
+
+[lints]
+workspace = true

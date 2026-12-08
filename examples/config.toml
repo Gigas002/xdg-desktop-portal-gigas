@@ -1,0 +1,26 @@
+# Example configuration for xdg-desktop-portal-gigas.
+# Place at ~/.config/xdg-desktop-portal-gigas/config.toml.
+# Every key below is set to its built-in default value.
+
+log_level = "warn"
+
+[filechooser]
+# Script filename searched in ~/.config/xdg-desktop-portal-gigas/ and
+# ~/.config/xdg-desktop-portal-gigas/scripts/, or an explicit path (`~` supported).
+# Must be executable. No file manager is hardcoded in the portal binary.
+script = "chooser.sh"
+
+# Fallback starting directory when no suggested or last directory is available.
+default_dir = "~"
+
+# Starting directory mode for OpenFile: "suggested" | "default" | "last"
+open_mode = "suggested"
+
+# Starting directory mode for SaveFile and SaveFiles: "suggested" | "default" | "last"
+save_mode = "suggested"
+
+# Create a temporary placeholder file with save instructions for SaveFile.
+create_help_file = true
+
+# Extra environment variables passed to the chooser script.
+[filechooser.env]

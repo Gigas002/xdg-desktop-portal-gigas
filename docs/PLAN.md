@@ -1,0 +1,232 @@
+# Plan: xdg-desktop-portal-gigas
+
+## Goal
+
+`xdg-desktop-portal-gigas` is an extensible Linux `xdg-desktop-portal` backend written in
+Rust for users who want script-driven desktop portal integrations configured in TOML.
+Version `0.1.0` implements the full `org.freedesktop.impl.portal.FileChooser` backend
+(`OpenFile`, `SaveFile`, `SaveFiles`, and `Request.Close` cancellation) by invoking user
+scripts from `~/.config/xdg-desktop-portal-gigas/` with clean CLI flags and `XDP_GIGAS_*`
+environment variables — never hardcoding any file manager or terminal emulator in Rust.
+"Done" means a green quality-gate suite across all feature levels, isolated integration
+tests against a private `dbus-daemon`, portal/systemd integration templates, and a passed
+audit.
+
+## Decisions
+
+Asked:
+- **License**: `GPL-3.0-or-later` (official SPDX text in `LICENSE`).
+- **UI**: Headless (`--ui none`); no TUI crates.
+- **Script invocation contract**: Clean `XDP_GIGAS_*` environment variables + explicit CLI
+  flags (`--mode`, `--path`, `--out`, `--multiple`, `--directory`, `--save`, `--title`,
+  `--app-id`, `--debug`). No legacy `TERMCMD` splitting or positional `0/1` flags; user
+  scripts own terminal and file-manager invocation.
+- **FileChooser scope**: Full spec — `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close`
+  cancellation, `open_mode` / `save_mode` (`suggested`, `default`, `last` persisted in XDG
+  state dir), and optional `create_help_file` for `SaveFile`.
+- **Integration files**: Ship `data/gigas.portal`, D-Bus `.service` and systemd user
+  `.service` templates, `examples/config.toml`, and a generic example script in
+  `examples/chooser.sh`.
+- **Execution**: Bootstrap, plan, and implement end-to-end through verification and audit.
+
+Chosen (details in [DECISIONS.md](DECISIONS.md)):
+- Gate each portal behind a Cargo feature (`filechooser` in `default`) so future portals
+  can be enabled or omitted independently.
+- Use `zbus` 6.6 + `tokio` 1.x strictly in the binary crate; keep `-core` and `-app`
+  synchronous and D-Bus-free.
+- Use a synchronous `ScriptRunner` port with `CancelToken` so `Request.Close` kills the
+  running chooser subprocess immediately in 100% safe Rust (`unsafe_code = "forbid"`).
+- Use `tempfile::NamedTempFile` for per-request chooser output files and atomic `last_dir`
+  writes instead of predictable `/tmp` paths.
+- Support leading `~` expansion in TOML path settings (`default_dir`, `script`) resolved in
+  `settings/` against the user's home directory.
+
+## Interface
+
+**Commands**
+
+```text
+xdg-desktop-portal-gigas [OPTIONS]
+```
+
+| Flag | Short | Meaning |
+| ---- | ----- | ------- |
+| `--config <PATH>` | `-c` | Path to TOML config file (must exist when passed) |
+| `--no-config` | | Ignore default `~/.config/xdg-desktop-portal-gigas/config.toml` |
+| `--log-level <LEVEL>` | `-l` | Log level: `error`, `warn`, `info`, `debug`, `trace` |
+| `--replace` | `-r` | Replace an already running `org.freedesktop.impl.portal.desktop.gigas` instance |
+| `--bus-address <ADDR>` | | Connect to a specific D-Bus address instead of the default session bus |
+| `--print-config` | | Print resolved effective settings to stdout and exit 0 |
+| `--check-config` | | Validate config and configured portal script(s), print summary, and exit |
+| `--version` | `-V` | Print version and exit 0 |
+| `--help` | `-h` | Print help and exit 0 |
+
+**Config** (`~/.config/xdg-desktop-portal-gigas/config.toml`, all keys optional;
+[`examples/config.toml`](../examples/config.toml))
+
+| Key | Default | Meaning | Flag |
+| --- | ------- | ------- | ---- |
+| `log_level` | `"warn"` | Daemon log verbosity (`error`, `warn`, `info`, `debug`, `trace`) | `--log-level` |
+| `filechooser.script` | `"chooser.sh"` | Script name (searched in `~/.config/xdg-desktop-portal-gigas/` and `.../scripts/`) or path (`~` supported) | — |
+| `filechooser.default_dir` | `"~"` | Fallback directory when suggested/last dir is unavailable | — |
+| `filechooser.open_mode` | `"suggested"` | Start dir mode for `OpenFile`: `suggested`, `default`, `last` | — |
+| `filechooser.save_mode` | `"suggested"` | Start dir mode for `SaveFile`/`SaveFiles`: `suggested`, `default`, `last` | — |
+| `filechooser.create_help_file` | `true` | Create temporary placeholder file with save instructions for `SaveFile` | — |
+| `filechooser.env` | `{}` | Extra key-value environment variables passed to the chooser script | — |
+
+**Script contract**
+
+The portal executes the configured script directly (`execve`, never through a shell) with:
+- CLI flags: `--mode <open|save|save-files>`, `--path <path>`, `--out <output_file>`, plus
+  optional `--multiple`, `--directory`, `--save`, `--title <title>`, `--app-id <app_id>`,
+  `--debug`.
+- Environment variables: `XDP_GIGAS_MODE`, `XDP_GIGAS_MULTIPLE` (`0`/`1`),
+  `XDP_GIGAS_DIRECTORY` (`0`/`1`), `XDP_GIGAS_SAVE` (`0`/`1`), `XDP_GIGAS_PATH`,
+  `XDP_GIGAS_OUT`, `XDP_GIGAS_TITLE`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_CURRENT_NAME`,
+  `XDP_GIGAS_ACCEPT_LABEL`, `XDP_GIGAS_DEBUG` (`0`/`1`), plus `[filechooser.env]`.
+- Output: script writes newline-separated absolute paths to `$XDP_GIGAS_OUT` (`--out`).
+  Leaving the file empty with exit code `0` cancels the dialog (`response = 1`).
+
+**D-Bus interface**
+
+- Service name: `org.freedesktop.impl.portal.desktop.gigas`
+- Object path: `/org/freedesktop/portal/desktop`
+- Interfaces: `org.freedesktop.impl.portal.FileChooser` (`OpenFile`, `SaveFile`,
+  `SaveFiles`, property `version = 4`) and per-request `org.freedesktop.impl.portal.Request`
+  (`Close`) on the caller-provided request handle path.
+
+**Output**: Normal daemon mode produces no stdout (diagnostics on stderr via `tracing`).
+`--print-config` and `--check-config` print structured plain text to stdout.
+
+**Exit codes**: `0` success (or clean shutdown on SIGTERM/SIGINT/NameLost), `1` runtime,
+D-Bus, or validation failure, `2` bad CLI usage or invalid/missing `--config` TOML file.
+
+**Files**:
+- Reads `~/.config/xdg-desktop-portal-gigas/config.toml` (unless `--no-config` or `--config`).
+- Searches `~/.config/xdg-desktop-portal-gigas/` and
+  `~/.config/xdg-desktop-portal-gigas/scripts/` for relative `filechooser.script`.
+- Reads/writes `~/.local/state/xdg-desktop-portal-gigas/last_dir` atomically when `last`
+  mode is active.
+- Creates private temporary output files (auto-deleted on drop) and optional save help files
+  (auto-deleted unless selected).
+
+## Architecture
+
+| Crate | Module | Responsibility |
+| ----- | ------ | -------------- |
+| `xdg-desktop-portal-gigas-core` | `error/` | `CoreError` domain error enum |
+| `xdg-desktop-portal-gigas-core` | `portal/` | `PortalResponse`, `PortalCapability`, `RequestHandle`, control-char sanitization |
+| `xdg-desktop-portal-gigas-core` | `uri/` | RFC 3986 `file://` URI percent-encoding and decoding over raw Unix path bytes |
+| `xdg-desktop-portal-gigas-core` | `filechooser/` | (`filechooser` feature) `StartDirMode`, `ChooserMode`, request types, `ScriptInvocation`, output parser, start-dir & save-filename resolution |
+| `xdg-desktop-portal-gigas-app` | `error/` | `AppError` use-case error enum |
+| `xdg-desktop-portal-gigas-app` | `cancel/` | `CancelToken` cooperative & immediate-callback cancellation primitive |
+| `xdg-desktop-portal-gigas-app` | `filechooser/` | (`filechooser` feature) `ScriptRunner` port, `StdScriptRunner`, script resolver, atomic `StateStore`, `HelpFileGuard`, `FileChooserService` |
+| `xdg-desktop-portal-gigas` | `error/` | `CliError` wrapping library/config/D-Bus errors with exit codes |
+| `xdg-desktop-portal-gigas` | `cli/` | `clap` CLI argument definitions |
+| `xdg-desktop-portal-gigas` | `config/` | TOML file discovery, reading, deserialization (`deny_unknown_fields`) |
+| `xdg-desktop-portal-gigas` | `settings/` | `cli > config > defaults` resolution + tilde expansion into `Settings` |
+| `xdg-desktop-portal-gigas` | `logger/` | `tracing_subscriber` initialization writing to stderr |
+| `xdg-desktop-portal-gigas` | `dbus/` | `zbus` connection, name acquisition/replacement, `Request` object, `TokioScriptRunner`, `FileChooser` D-Bus interface |
+| `xdg-desktop-portal-gigas` | `app/` | Dispatches `--print-config`, `--check-config`, or D-Bus daemon run |
+
+**Crate rules**: Updated [`crates/README.md`](../crates/README.md) to allow
+`xdg-desktop-portal-gigas --> xdg-desktop-portal-gigas-core` and register `tokio` and `zbus`
+as restricted libraries allowed only in `xdg-desktop-portal-gigas`.
+
+**Features**: `default = ["filechooser"]`; `filechooser` enables the `FileChooser` domain
+module, `FileChooserService` + `tempfile` in `-app`, and the `FileChooser` D-Bus interface
+in the binary.
+
+**Dependencies** (ARCHITECTURE.md §10):
+
+| Crate | Version | For | Instead of |
+| ----- | ------- | --- | ---------- |
+| `thiserror` | `2` | Library and CLI error enums | Hand-written `Display`/`Error` |
+| `tempfile` | `3` | Private temp output files, atomic writes, isolated tests | Predictable `/tmp` files |
+| `serde` | `1.0` | TOML config deserialization | Manual parser |
+| `toml` | `1.2` | TOML parsing in binary `config/` | INI / custom format |
+| `clap` | `4.6` | CLI flag parsing in binary `cli/` | Manual `std::env::args` |
+| `dirs` | `7.0` | XDG config/state/home directory discovery | Manual env-var plumbing |
+| `tracing` | `0.1` | Structured diagnostics across crates | `log` / `eprintln!` |
+| `tracing-subscriber` | `0.3` | Stderr log subscriber in binary `logger/` | Custom formatting |
+| `tokio` | `1` | Async runtime for `zbus`, signals, and child cancellation | `async-io` + custom signal/process |
+| `zbus` | `6.6` | Pure-Rust D-Bus service (`FileChooser`, `Request`, `NameLost`) | `dbus-rs` (C `libdbus`) |
+
+## Risks and unknowns
+
+| Risk | Spike step | Decides |
+| ---- | ---------- | ------- |
+| `zbus` 6.6 `#[interface]` signature with `OwnedValue` vardicts (`a{sv}`), `ay`/`aay` null-terminated byte arrays, and dynamic `Request` object registration/removal | 3.2 | Exact `zbus` 6.6 signatures and `Request.Close` wiring |
+| Isolated D-Bus integration testing inside sandboxed environment (`dbus-daemon --session`) | 4.1 | Reliable private D-Bus test harness in `tests/` without touching user session bus |
+
+## Milestones and steps
+
+Each step is one commit that leaves `scripts/gates.sh` green.
+
+### 1. Core domain layer (`xdg-desktop-portal-gigas-core`)
+
+- [x] 1.1 Portal primitives, errors, and URI codec: add `error/`, `portal/`, `uri/` in
+  `xdg-desktop-portal-gigas-core` (removing template `counter`/`greeting` placeholders);
+  tests cover percent-encoding/decoding (spaces, UTF-8, `#`, `?`, `%`, non-UTF-8 bytes,
+  NUL rejection, relative path rejection) and `PortalResponse` / control-char sanitization;
+  done when gates pass at all 3 levels.
+- [x] 1.2 FileChooser domain logic: add `filechooser/` behind the `filechooser` Cargo
+  feature (`StartDirMode`, `ChooserMode`, request structs, `ScriptInvocation` flags +
+  `XDP_GIGAS_*` env builder, output parser, start-dir & save-filename resolution, unique
+  help-file naming, `SaveFiles` path traversal protection); unit tests for every rule and
+  edge case; done when gates pass at all 3 levels.
+
+### 2. Use-case layer (`xdg-desktop-portal-gigas-app`)
+
+- [x] 2.1 Cancellation token, errors, and FileChooser use cases: replace template
+  `clock`/`session` placeholders with `error/`, `cancel/`, and feature-gated `filechooser/`
+  (`ScriptRunner` port, `StdScriptRunner`, script resolver checking `~/.config/...` and
+  executability, atomic `StateStore` for `last_dir`, `HelpFileGuard` RAII cleanup, and
+  `FileChooserService` implementing `open_file`, `save_file`, `save_files`); unit tests with
+  hand-written `FakeScriptRunner` in temp dirs covering success, cancel, errors, collision
+  avoidance, and `last_dir` persistence; done when gates + stress pass.
+
+### 3. Binary crate: CLI, TOML config, settings, logging, and D-Bus daemon
+
+- [x] 3.1 CLI, TOML config, settings, and logging: add `error/`, `cli/`, `config/`,
+  `settings/`, `logger/`, `app/` (`--print-config`, `--check-config`), and
+  `examples/config.toml`; unit tests verify `cli > config > defaults`, `deny_unknown_fields`,
+  tilde expansion, and `examples/config.toml` == `Settings::default_with_paths`; done when
+  gates pass at all 3 levels.
+- [x] 3.2 D-Bus server and `FileChooser` + `Request` interfaces: add `dbus/` (`zbus` 6.6
+  session/custom bus connection, `--replace`, `NameLost` + SIGTERM/SIGINT graceful exit,
+  `Request.Close` cancellation, `TokioScriptRunner`, and `FileChooser` `OpenFile`,
+  `SaveFile`, `SaveFiles` with `ay`/`aay` vardict decoding); unit tests for option parsing
+  and runner cancellation; done when gates pass at all 3 levels.
+
+### 4. Integration tests, portal templates, examples, hardening, and audit
+
+- [x] 4.1 Integration tests and portal templates: add `data/gigas.portal`,
+  `data/org.freedesktop.impl.portal.desktop.gigas.service.in`,
+  `data/xdg-desktop-portal-gigas.service.in`, `examples/chooser.sh`, and end-to-end
+  integration tests in `crates/xdg-desktop-portal-gigas/tests/` (CLI flags, config
+  precedence, and live private `dbus-daemon` tests exercising `OpenFile`, `SaveFile`,
+  `SaveFiles`, and `Request.Close` cancellation); done when gates + `scripts/stress.sh 20`
+  pass.
+- [x] 4.2 Hardening, documentation pass, and audit: verify `ARCHITECTURE.md` §8 checklist,
+  update root and crate READMEs + `CHANGELOG.md`, run manual scratch-HOME verification,
+  complete `docs/agents/AUDIT.md` → `docs/AUDIT.md`, and run release-prep checks (no tag).
+
+## Verification
+
+| Milestone | Checked by hand | Measured (scripts/measure.py) |
+| --------- | --------------- | ----------------------------- |
+| 3 | Release binary in scratch `HOME`/`XDG_*`: `--help`, `--version`, `--print-config`, `--check-config`, bad config exit 2 | — |
+| 4 | Release binary started against private `dbus-run-session` calling `OpenFile`, `SaveFile`, `SaveFiles`, and `Request.Close` with `examples/chooser.sh` and custom script | Cold startup (`--print-config` / `--check-config`) time and peak memory |
+
+## Progress
+
+<!-- One line per landed step: `- [x] 1.1 <step> (<commit>): <note for later steps>`.
+Also note plan changes here, with the reason. Newest last. -->
+- [x] 1.1 Portal primitives, errors, and URI codec (`9e2e75d`): `CoreError`, `PortalResponse`, `PortalCapability`, `RequestHandle`, `sanitize_text`, RFC 3986 `file://` URI codec; placeholder `counter`/`greeting` kept until Milestone 2/3 replaces `-app` and binary.
+- [x] 1.2 FileChooser domain logic: feature-gated `filechooser/` (`StartDirMode`, `ChooserMode`, `ScriptInvocation`, `parse_chooser_output`, `paths` safety/collision rules); workspace crate deps set `default-features = false` so minimal builds truly disable `filechooser`.
+- [x] 2.1 Cancellation token, errors, and FileChooser use cases: `AppError`, `CancelToken`, `ScriptRunner` port + `StdScriptRunner`, script resolver, atomic `StateStore`, RAII `HelpFileGuard`, `FileChooserService` (`open_file`, `save_file`, `save_files`), and `FakeScriptRunner` tests (`dep:tracing` gated on `filechooser` for warning-free minimal builds).
+- [x] 3.1 CLI, TOML config, settings, and logging: added `cli/`, `config/`, `settings/`, `logger/`, `error/`, `app/` (`--print-config`, `--check-config`), and `examples/config.toml` verified against defaults; removed all template placeholder modules (`counter`, `greeting`, `clock`, `session`, `extra`).
+- [x] 3.2 D-Bus server and FileChooser + Request interfaces: `zbus` 6.6 + `tokio` daemon (`org.freedesktop.impl.portal.desktop.gigas`), `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close` killing running scripts via `TokioScriptRunner`, `NameLost` + `SIGTERM`/`SIGINT` graceful shutdown.
+- [x] 4.1 Integration tests and portal templates: added `data/gigas.portal`, D-Bus and systemd service templates, executable `examples/chooser.sh`, expanded `tests/cli.rs`, and isolated private `dbus-daemon` integration tests (`tests/dbus_portal.rs`) covering `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close`, and `--replace` (passed `stress.sh 20`, 20 x 5 binaries, 0 failures).
+- [x] 4.2 Hardening, docs, and audit (`da61567`, `9c063ca`, `904684f`, `f438e62`): updated root/crate READMEs and `CHANGELOG.md`, verified release binary (`4.0 MB`, `1.12 ms` `--print-config`), fixed 3 audit findings (bounded file reads, 200-byte filename cap avoiding `ENAMETOOLONG`, `--print-config` escaping), recorded coverage (`72.33%` lines), and wrote `docs/AUDIT.md`.

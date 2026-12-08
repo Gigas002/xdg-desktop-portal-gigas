@@ -7,9 +7,13 @@ description = "xdg-desktop-portal-gigas's domain: rules and state, no IO"
 keywords.workspace = true
 repository.workspace = true
 
+[dependencies]
+thiserror.workspace = true
+
 [features]
-default = []
+default = ["filechooser"]
 extra = []
+filechooser = []
 
 [lints]
 workspace = true

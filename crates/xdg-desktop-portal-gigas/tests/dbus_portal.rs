@@ -606,7 +606,7 @@ text-scaling-factor = 1.25
             let _daemon = PortalGuard::spawn(home.path(), &bus.address, &[]);
             wait_for_owner_change(&mut changes, BUS_NAME).await;
 
-            // 1. Screenshot + PickColor
+            // 1. Screenshot + PickColor (verify lowercase XDG `version` property too)
             let shot_proxy = Proxy::new(
                 &conn,
                 BUS_NAME,
@@ -615,6 +615,11 @@ text-scaling-factor = 1.25
             )
             .await
             .expect("screenshot proxy");
+            let shot_ver: u32 = shot_proxy
+                .get_property("version")
+                .await
+                .expect("lowercase version property");
+            assert_eq!(shot_ver, 2);
             let mut s_opts = HashMap::new();
             s_opts.insert("interactive".to_string(), ov(true));
             let h_s1 =
@@ -727,6 +732,11 @@ text-scaling-factor = 1.25
             )
             .await
             .expect("notif proxy");
+            let notif_ver: u32 = notif_proxy
+                .get_property("version")
+                .await
+                .expect("Notification lowercase version property");
+            assert_eq!(notif_ver, 2);
             let supported_opts: HashMap<String, OwnedVariant> = notif_proxy
                 .get_property("SupportedOptions")
                 .await
@@ -812,6 +822,11 @@ text-scaling-factor = 1.25
             )
             .await
             .expect("settings proxy");
+            let settings_ver: u32 = settings_proxy
+                .get_property("version")
+                .await
+                .expect("Settings lowercase version property");
+            assert_eq!(settings_ver, 2);
             let scheme_val: OwnedVariant = settings_proxy
                 .call("ReadOne", &("org.freedesktop.appearance", "color-scheme"))
                 .await

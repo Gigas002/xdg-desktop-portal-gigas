@@ -61,6 +61,9 @@ All notable changes to this project will be documented in this file.
   automatically on cancel, failure, or custom-path output and kept only on success.
 - Added finite `f64` (`d`) setting value support in `[settings.namespaces.*]` and
   `settings.sh` (e.g. `org.gnome.desktop.interface` `text-scaling-factor`).
+- Fixed D-Bus `version` property casing across all portal interfaces and `Session` to export
+  lowercase `version` per XDG portal XML specifications (instead of `zbus`'s PascalCase
+  `Version` default).
 
 ## [0.1.0] - 2026-12-08
 

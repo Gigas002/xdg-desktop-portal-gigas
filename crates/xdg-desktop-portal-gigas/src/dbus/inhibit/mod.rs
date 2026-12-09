@@ -111,7 +111,7 @@ pub struct SessionInterface;
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Session")]
 impl SessionInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         1
     }
@@ -151,7 +151,7 @@ impl InhibitInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Inhibit")]
 impl InhibitInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         3
     }

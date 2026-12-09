@@ -28,7 +28,7 @@ impl AccessInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Access")]
 impl AccessInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         1
     }

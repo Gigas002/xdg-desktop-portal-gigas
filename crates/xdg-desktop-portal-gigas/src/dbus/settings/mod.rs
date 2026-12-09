@@ -38,7 +38,7 @@ impl SettingsInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Settings")]
 impl SettingsInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         2
     }

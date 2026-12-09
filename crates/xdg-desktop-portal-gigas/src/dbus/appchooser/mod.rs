@@ -28,7 +28,7 @@ impl AppChooserInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.AppChooser")]
 impl AppChooserInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         2
     }

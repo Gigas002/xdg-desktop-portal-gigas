@@ -28,7 +28,7 @@ impl WallpaperInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Wallpaper")]
 impl WallpaperInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         1
     }

@@ -28,7 +28,7 @@ impl NotificationInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Notification")]
 impl NotificationInterface {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         2
     }

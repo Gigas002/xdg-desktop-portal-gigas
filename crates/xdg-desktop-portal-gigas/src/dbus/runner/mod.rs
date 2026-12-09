@@ -70,13 +70,15 @@ async fn run_child_async(
         source,
     })?;
 
-    let stderr_task = child.stderr.take().map(|stderr| {
+    let stderr_task = child.stderr.take().map(|mut stderr| {
         tokio::spawn(async move {
             let mut buf = Vec::new();
-            let _ = stderr
+            let _ = (&mut stderr)
                 .take(MAX_CAPTURED_STDERR_BYTES as u64)
                 .read_to_end(&mut buf)
                 .await;
+            // Drain any remaining stderr so verbose scripts never die with SIGPIPE.
+            let _ = tokio::io::copy(&mut stderr, &mut tokio::io::sink()).await;
             buf
         })
     });

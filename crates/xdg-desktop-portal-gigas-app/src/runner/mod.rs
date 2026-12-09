@@ -86,10 +86,12 @@ impl ScriptRunner for StdScriptRunner {
         })?;
 
         let mut stderr_buf = Vec::new();
-        if let Some(stderr) = child.stderr.take() {
-            let _ = stderr
+        if let Some(mut stderr) = child.stderr.take() {
+            let _ = (&mut stderr)
                 .take(MAX_CAPTURED_STDERR_BYTES as u64)
                 .read_to_end(&mut stderr_buf);
+            // Keep draining so verbose scripts writing >16 KiB to stderr never receive SIGPIPE.
+            let _ = std::io::copy(&mut stderr, &mut std::io::sink());
         }
 
         let status = child.wait().map_err(|source| AppError::ScriptSpawn {

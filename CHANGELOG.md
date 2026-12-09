@@ -53,6 +53,9 @@ All notable changes to this project will be documented in this file.
   serialized `GIcon` (`(sv)` themed/file) decoding for `AddNotification` icons, and added
   `--` option separators before user-controlled arguments in `notification-notred.sh` and
   `filechooser-yazi-alacritty.sh`.
+- Drained remaining child `stderr` bytes to sink past the 16 KiB capture cap in both
+  `TokioScriptRunner` and `StdScriptRunner` so verbose scripts (such as `--log-level debug`
+  traces) never receive `SIGPIPE`.
 
 ## [0.1.0] - 2026-12-08
 

@@ -2,12 +2,28 @@
 //!
 //! This crate performs no IO, D-Bus communication, or configuration loading.
 
+#[cfg(feature = "access")]
+pub mod access;
+#[cfg(feature = "appchooser")]
+pub mod appchooser;
 pub mod error;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
+#[cfg(feature = "inhibit")]
+pub mod inhibit;
+#[cfg(feature = "notification")]
+pub mod notification;
 pub mod portal;
+#[cfg(feature = "screenshot")]
+pub mod screenshot;
+pub mod script;
+#[cfg(feature = "settings")]
+pub mod settings;
 pub mod uri;
+#[cfg(feature = "wallpaper")]
+pub mod wallpaper;
 
 pub use error::CoreError;
 pub use portal::{PortalCapability, PortalResponse, RequestHandle, sanitize_text};
+pub use script::ScriptInvocation;
 pub use uri::{decode_dbus_c_bytes, decode_file_uri, encode_file_uri};

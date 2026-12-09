@@ -7,9 +7,10 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
-use xdg_desktop_portal_gigas_app::filechooser::MAX_CAPTURED_STDERR_BYTES;
-use xdg_desktop_portal_gigas_app::{AppError, CancelToken, RunOutcome, ScriptRunner};
-use xdg_desktop_portal_gigas_core::filechooser::ScriptInvocation;
+use xdg_desktop_portal_gigas_app::{
+    AppError, CancelToken, MAX_CAPTURED_STDERR_BYTES, RunOutcome, ScriptRunner,
+};
+use xdg_desktop_portal_gigas_core::ScriptInvocation;
 
 /// Async-backed [`ScriptRunner`] that runs chooser scripts directly (never through a shell) and
 /// terminates the child process immediately when `Request.Close` triggers [`CancelToken`].
@@ -69,13 +70,15 @@ async fn run_child_async(
         source,
     })?;
 
-    let stderr_task = child.stderr.take().map(|stderr| {
+    let stderr_task = child.stderr.take().map(|mut stderr| {
         tokio::spawn(async move {
             let mut buf = Vec::new();
-            let _ = stderr
+            let _ = (&mut stderr)
                 .take(MAX_CAPTURED_STDERR_BYTES as u64)
                 .read_to_end(&mut buf)
                 .await;
+            // Drain any remaining stderr so verbose scripts never die with SIGPIPE.
+            let _ = tokio::io::copy(&mut stderr, &mut tokio::io::sink()).await;
             buf
         })
     });

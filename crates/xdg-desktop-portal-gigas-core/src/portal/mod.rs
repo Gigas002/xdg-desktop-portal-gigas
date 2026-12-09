@@ -37,6 +37,27 @@ pub enum PortalCapability {
     /// `org.freedesktop.impl.portal.FileChooser`.
     #[cfg(feature = "filechooser")]
     FileChooser,
+    /// `org.freedesktop.impl.portal.Screenshot`.
+    #[cfg(feature = "screenshot")]
+    Screenshot,
+    /// `org.freedesktop.impl.portal.AppChooser`.
+    #[cfg(feature = "appchooser")]
+    AppChooser,
+    /// `org.freedesktop.impl.portal.Wallpaper`.
+    #[cfg(feature = "wallpaper")]
+    Wallpaper,
+    /// `org.freedesktop.impl.portal.Notification`.
+    #[cfg(feature = "notification")]
+    Notification,
+    /// `org.freedesktop.impl.portal.Access`.
+    #[cfg(feature = "access")]
+    Access,
+    /// `org.freedesktop.impl.portal.Settings`.
+    #[cfg(feature = "settings")]
+    Settings,
+    /// `org.freedesktop.impl.portal.Inhibit`.
+    #[cfg(feature = "inhibit")]
+    Inhibit,
 }
 
 impl PortalCapability {
@@ -46,6 +67,20 @@ impl PortalCapability {
         match self {
             #[cfg(feature = "filechooser")]
             Self::FileChooser => "org.freedesktop.impl.portal.FileChooser",
+            #[cfg(feature = "screenshot")]
+            Self::Screenshot => "org.freedesktop.impl.portal.Screenshot",
+            #[cfg(feature = "appchooser")]
+            Self::AppChooser => "org.freedesktop.impl.portal.AppChooser",
+            #[cfg(feature = "wallpaper")]
+            Self::Wallpaper => "org.freedesktop.impl.portal.Wallpaper",
+            #[cfg(feature = "notification")]
+            Self::Notification => "org.freedesktop.impl.portal.Notification",
+            #[cfg(feature = "access")]
+            Self::Access => "org.freedesktop.impl.portal.Access",
+            #[cfg(feature = "settings")]
+            Self::Settings => "org.freedesktop.impl.portal.Settings",
+            #[cfg(feature = "inhibit")]
+            Self::Inhibit => "org.freedesktop.impl.portal.Inhibit",
         }
     }
 
@@ -55,6 +90,20 @@ impl PortalCapability {
         vec![
             #[cfg(feature = "filechooser")]
             Self::FileChooser,
+            #[cfg(feature = "screenshot")]
+            Self::Screenshot,
+            #[cfg(feature = "appchooser")]
+            Self::AppChooser,
+            #[cfg(feature = "wallpaper")]
+            Self::Wallpaper,
+            #[cfg(feature = "notification")]
+            Self::Notification,
+            #[cfg(feature = "access")]
+            Self::Access,
+            #[cfg(feature = "settings")]
+            Self::Settings,
+            #[cfg(feature = "inhibit")]
+            Self::Inhibit,
         ]
     }
 }

@@ -60,6 +60,24 @@ pub enum CoreError {
         /// Maximum allowed items.
         max: usize,
     },
+
+    /// A color string could not be parsed into normalized RGB channels.
+    #[error("invalid color '{input}': {reason}")]
+    InvalidColor {
+        /// The offending color string.
+        input: String,
+        /// Why the color string was rejected.
+        reason: String,
+    },
+
+    /// A portal setting key or value failed domain validation.
+    #[error("invalid setting '{key}': {reason}")]
+    InvalidSettingValue {
+        /// Setting key name.
+        key: String,
+        /// Validation failure details.
+        reason: String,
+    },
 }
 
 #[cfg(test)]

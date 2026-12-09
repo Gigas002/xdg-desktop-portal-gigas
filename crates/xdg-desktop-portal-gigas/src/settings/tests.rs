@@ -8,6 +8,7 @@ fn test_paths() -> SystemPaths {
     SystemPaths {
         config_dir: PathBuf::from("/sandbox/.config"),
         state_dir: PathBuf::from("/sandbox/.local/state"),
+        cache_dir: PathBuf::from("/sandbox/.cache"),
         home_dir: PathBuf::from("/sandbox"),
     }
 }
@@ -90,5 +91,116 @@ fn rejects_invalid_log_level_and_modes() {
             resolve(&Cli::default(), Some(bad_mode), &paths),
             Err(CliError::InvalidSetting { key, .. }) if key == "filechooser.open_mode"
         ));
+    }
+}
+
+#[test]
+fn resolves_all_portal_sections_and_enabled_toggles() {
+    let paths = test_paths();
+    let file = config::parse_str(
+        r##"
+[filechooser]
+enabled = false
+
+[screenshot]
+script = "~/scripts/shot.sh"
+colorpicker_script = "~/scripts/pick.sh"
+save_dir = "~/Pictures/Shots"
+
+[appchooser]
+script = "my-app.sh"
+
+[wallpaper]
+enabled = false
+
+[notification]
+script = "my-notif.sh"
+
+[access]
+script = "my-access.sh"
+
+[settings]
+color_scheme = "dark"
+accent_color = "#89b4fa"
+contrast = "high"
+script = "my-settings.sh"
+
+[settings.namespaces."org.gnome.desktop.interface"]
+gtk-theme = "Adwaita-dark"
+enable-animations = false
+text-scaling-factor = 1
+
+[inhibit]
+script = "my-inhibit.sh"
+"##,
+        Path::new("all.toml"),
+    )
+    .expect("parse all sections");
+
+    let resolved = resolve(&Cli::default(), Some(file), &paths).expect("resolve all");
+
+    let ifaces = resolved.enabled_interfaces();
+    assert!(!ifaces.contains(&"org.freedesktop.impl.portal.FileChooser"));
+    assert!(!ifaces.contains(&"org.freedesktop.impl.portal.Wallpaper"));
+
+    #[cfg(feature = "screenshot")]
+    {
+        assert!(ifaces.contains(&"org.freedesktop.impl.portal.Screenshot"));
+        assert_eq!(
+            resolved.screenshot.script,
+            PathBuf::from("/sandbox/scripts/shot.sh")
+        );
+        assert_eq!(
+            resolved.screenshot.colorpicker_script,
+            PathBuf::from("/sandbox/scripts/pick.sh")
+        );
+        assert_eq!(
+            resolved.screenshot.save_dir,
+            PathBuf::from("/sandbox/Pictures/Shots")
+        );
+    }
+
+    #[cfg(feature = "settings")]
+    {
+        assert!(ifaces.contains(&"org.freedesktop.impl.portal.Settings"));
+        assert_eq!(
+            resolved
+                .settings_portal
+                .store
+                .read_one("org.freedesktop.appearance", "color-scheme"),
+            Some(&SettingValue::U32(1))
+        );
+        assert_eq!(
+            resolved
+                .settings_portal
+                .store
+                .read_one("org.freedesktop.appearance", "contrast"),
+            Some(&SettingValue::U32(1))
+        );
+        assert!(matches!(
+            resolved
+                .settings_portal
+                .store
+                .read_one("org.freedesktop.appearance", "accent-color"),
+            Some(SettingValue::Rgb(..))
+        ));
+        assert_eq!(
+            resolved
+                .settings_portal
+                .store
+                .read_one("org.gnome.desktop.interface", "gtk-theme"),
+            Some(&SettingValue::Str("Adwaita-dark".into()))
+        );
+        assert_eq!(
+            resolved
+                .settings_portal
+                .store
+                .read_one("org.gnome.desktop.interface", "enable-animations"),
+            Some(&SettingValue::Bool(false))
+        );
+        assert_eq!(
+            resolved.settings_portal.script,
+            Some(PathBuf::from("my-settings.sh"))
+        );
     }
 }

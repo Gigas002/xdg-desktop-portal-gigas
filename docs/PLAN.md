@@ -212,12 +212,23 @@ Each step is one commit that leaves `scripts/gates.sh` green.
   update root and crate READMEs + `CHANGELOG.md`, run manual scratch-HOME verification,
   complete `docs/agents/AUDIT.md` → `docs/AUDIT.md`, and run release-prep checks (no tag).
 
+### 5. Modular script-driven portal suite (`Screenshot`, `AppChooser`, `Wallpaper`, `Notification`, `Access`, `Settings`, `Inhibit`)
+
+- [x] 5.1 Shared script invocation & runner infrastructure + 7 new portals across `-core`,
+  `-app`, and binary crate: per-portal Cargo features (all 8 in `default`), runtime
+  `enabled = true|false` toggles, two-script `Screenshot` (`screenshot.sh` +
+  `colorpicker.sh`), static TOML + custom namespaces + optional `settings.sh` for `Settings`,
+  `Inhibit` + `Session` lifecycle, generic `examples/*.sh` templates, and Gigas-stack
+  `examples/presets/*.sh` presets (`wayshot`/`waysip`, `tofi`, `awww`/`hyprpaper` + `imgvwr`,
+  `notred`, `yazi` + `alacritty`, `systemd-inhibit`).
+
 ## Verification
 
 | Milestone | Checked by hand | Measured (scripts/measure.py) |
 | --------- | --------------- | ----------------------------- |
 | 3 | Release binary in scratch `HOME`/`XDG_*`: `--help`, `--version`, `--print-config`, `--check-config`, bad config exit 2 | — |
 | 4 | Release binary started against private `dbus-run-session` calling `OpenFile`, `SaveFile`, `SaveFiles`, and `Request.Close` with `examples/chooser.sh` and custom script | Cold startup (`--print-config` / `--check-config`) time and peak memory |
+| 5 | All 8 portals exercised end-to-end against private `dbus-daemon`, `sh -n` syntax validation across all 18 templates/presets, `--check-config` with enabled and disabled portals, and full `scripts/gates.sh` across all 3 feature levels | — |
 
 ## Progress
 
@@ -230,3 +241,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 3.2 D-Bus server and FileChooser + Request interfaces: `zbus` 6.6 + `tokio` daemon (`org.freedesktop.impl.portal.desktop.gigas`), `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close` killing running scripts via `TokioScriptRunner`, `NameLost` + `SIGTERM`/`SIGINT` graceful shutdown.
 - [x] 4.1 Integration tests and portal templates: added `data/gigas.portal`, D-Bus and systemd service templates, executable `examples/chooser.sh`, expanded `tests/cli.rs`, and isolated private `dbus-daemon` integration tests (`tests/dbus_portal.rs`) covering `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close`, and `--replace` (passed `stress.sh 20`, 20 x 5 binaries, 0 failures).
 - [x] 4.2 Hardening, docs, and audit (`da61567`, `9c063ca`, `904684f`, `f438e62`): updated root/crate READMEs and `CHANGELOG.md`, verified release binary (`4.0 MB`, `1.12 ms` `--print-config`), fixed 3 audit findings (bounded file reads, 200-byte filename cap avoiding `ENAMETOOLONG`, `--print-config` escaping), recorded coverage (`72.33%` lines), and wrote `docs/AUDIT.md`.
+- [x] 5.1 Modular portal suite: added `Screenshot` (`Screenshot` + `PickColor`), `AppChooser`, `Wallpaper`, `Notification`, `Access`, `Settings`, and `Inhibit` (+ `Session`) across `-core`, `-app`, and binary crate with per-portal Cargo features, runtime `enabled` toggles, generic `examples/*.sh` templates, and Gigas-stack `examples/presets/*.sh` presets.

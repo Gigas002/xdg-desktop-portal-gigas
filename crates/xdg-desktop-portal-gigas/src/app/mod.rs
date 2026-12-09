@@ -2,8 +2,6 @@
 
 use std::io::{self, Write};
 
-use xdg_desktop_portal_gigas_core::PortalCapability;
-
 use crate::error::CliError;
 use crate::settings::{Action, Settings};
 
@@ -29,7 +27,7 @@ pub fn run(settings: &Settings, out: &mut impl Write) -> Result<(), CliError> {
 }
 
 fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliError> {
-    let caps = format_capabilities();
+    let caps = format_capabilities(settings);
     writeln!(out, "log_level = \"{}\"", settings.log_level)?;
     writeln!(out, "replace = {}", settings.replace)?;
     writeln!(out, "portals = [{caps}]")?;
@@ -39,16 +37,9 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         let fc = &settings.filechooser;
         writeln!(out)?;
         writeln!(out, "[filechooser]")?;
+        writeln!(out, "enabled = {}", fc.enabled)?;
         writeln!(out, "script = {:?}", fc.script.display().to_string())?;
-        writeln!(
-            out,
-            "script_dirs = [{}]",
-            fc.script_dirs
-                .iter()
-                .map(|p| format!("{:?}", p.display().to_string()))
-                .collect::<Vec<_>>()
-                .join(", ")
-        )?;
+        writeln!(out, "script_dirs = [{}]", format_paths(&fc.script_dirs))?;
         writeln!(
             out,
             "default_dir = {:?}",
@@ -58,20 +49,106 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "open_mode = {:?}", fc.open_mode.as_str())?;
         writeln!(out, "save_mode = {:?}", fc.save_mode.as_str())?;
         writeln!(out, "create_help_file = {}", fc.create_help_file)?;
-        if !fc.extra_env.is_empty() {
-            writeln!(out)?;
-            writeln!(out, "[filechooser.env]")?;
-            for (k, v) in &fc.extra_env {
-                writeln!(out, "{k} = {v:?}")?;
-            }
+        print_extra_env(out, "filechooser", &fc.extra_env)?;
+    }
+
+    #[cfg(feature = "screenshot")]
+    {
+        let sc = &settings.screenshot;
+        writeln!(out)?;
+        writeln!(out, "[screenshot]")?;
+        writeln!(out, "enabled = {}", sc.enabled)?;
+        writeln!(out, "script = {:?}", sc.script.display().to_string())?;
+        writeln!(
+            out,
+            "colorpicker_script = {:?}",
+            sc.colorpicker_script.display().to_string()
+        )?;
+        writeln!(out, "save_dir = {:?}", sc.save_dir.display().to_string())?;
+        print_extra_env(out, "screenshot", &sc.extra_env)?;
+    }
+
+    #[cfg(feature = "appchooser")]
+    {
+        let ac = &settings.appchooser;
+        writeln!(out)?;
+        writeln!(out, "[appchooser]")?;
+        writeln!(out, "enabled = {}", ac.enabled)?;
+        writeln!(out, "script = {:?}", ac.script.display().to_string())?;
+        print_extra_env(out, "appchooser", &ac.extra_env)?;
+    }
+
+    #[cfg(feature = "wallpaper")]
+    {
+        let wp = &settings.wallpaper;
+        writeln!(out)?;
+        writeln!(out, "[wallpaper]")?;
+        writeln!(out, "enabled = {}", wp.enabled)?;
+        writeln!(out, "script = {:?}", wp.script.display().to_string())?;
+        print_extra_env(out, "wallpaper", &wp.extra_env)?;
+    }
+
+    #[cfg(feature = "notification")]
+    {
+        let nt = &settings.notification;
+        writeln!(out)?;
+        writeln!(out, "[notification]")?;
+        writeln!(out, "enabled = {}", nt.enabled)?;
+        writeln!(out, "script = {:?}", nt.script.display().to_string())?;
+        print_extra_env(out, "notification", &nt.extra_env)?;
+    }
+
+    #[cfg(feature = "access")]
+    {
+        let ax = &settings.access;
+        writeln!(out)?;
+        writeln!(out, "[access]")?;
+        writeln!(out, "enabled = {}", ax.enabled)?;
+        writeln!(out, "script = {:?}", ax.script.display().to_string())?;
+        print_extra_env(out, "access", &ax.extra_env)?;
+    }
+
+    #[cfg(feature = "settings")]
+    {
+        let st = &settings.settings_portal;
+        writeln!(out)?;
+        writeln!(out, "[settings]")?;
+        writeln!(out, "enabled = {}", st.enabled)?;
+        writeln!(
+            out,
+            "namespaces = [{}]",
+            st.store
+                .namespaces
+                .keys()
+                .map(|ns| format!("{ns:?}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )?;
+        if let Some(script) = &st.script {
+            writeln!(out, "script = {:?}", script.display().to_string())?;
         }
+        print_extra_env(out, "settings", &st.extra_env)?;
+    }
+
+    #[cfg(feature = "inhibit")]
+    {
+        let inhibit_cfg = &settings.inhibit;
+        writeln!(out)?;
+        writeln!(out, "[inhibit]")?;
+        writeln!(out, "enabled = {}", inhibit_cfg.enabled)?;
+        writeln!(
+            out,
+            "script = {:?}",
+            inhibit_cfg.script.display().to_string()
+        )?;
+        print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
     Ok(())
 }
 
 fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliError> {
-    let caps = format_capabilities();
+    let caps = format_capabilities(settings);
     writeln!(out, "config: ok")?;
     writeln!(
         out,
@@ -80,15 +157,88 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
     )?;
 
     #[cfg(feature = "filechooser")]
-    {
+    if settings.filechooser.enabled {
         use xdg_desktop_portal_gigas_app::{FileChooserService, StdScriptRunner};
         let service = FileChooserService::new(settings.filechooser.clone(), StdScriptRunner);
         let resolved = service.validate_script()?;
         writeln!(out, "filechooser.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "filechooser: disabled")?;
     }
 
-    #[cfg(not(feature = "filechooser"))]
-    let _ = settings;
+    #[cfg(feature = "screenshot")]
+    if settings.screenshot.enabled {
+        use xdg_desktop_portal_gigas_app::{ScreenshotService, StdScriptRunner};
+        let service = ScreenshotService::new(settings.screenshot.clone(), StdScriptRunner);
+        let (shot, picker) = service.validate_scripts()?;
+        writeln!(out, "screenshot.script: {}", shot.display())?;
+        writeln!(out, "screenshot.colorpicker_script: {}", picker.display())?;
+    } else {
+        writeln!(out, "screenshot: disabled")?;
+    }
+
+    #[cfg(feature = "appchooser")]
+    if settings.appchooser.enabled {
+        use xdg_desktop_portal_gigas_app::{AppChooserService, StdScriptRunner};
+        let service = AppChooserService::new(settings.appchooser.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "appchooser.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "appchooser: disabled")?;
+    }
+
+    #[cfg(feature = "wallpaper")]
+    if settings.wallpaper.enabled {
+        use xdg_desktop_portal_gigas_app::{StdScriptRunner, WallpaperService};
+        let service = WallpaperService::new(settings.wallpaper.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "wallpaper.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "wallpaper: disabled")?;
+    }
+
+    #[cfg(feature = "notification")]
+    if settings.notification.enabled {
+        use xdg_desktop_portal_gigas_app::{NotificationService, StdScriptRunner};
+        let service = NotificationService::new(settings.notification.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "notification.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "notification: disabled")?;
+    }
+
+    #[cfg(feature = "access")]
+    if settings.access.enabled {
+        use xdg_desktop_portal_gigas_app::{AccessService, StdScriptRunner};
+        let service = AccessService::new(settings.access.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "access.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "access: disabled")?;
+    }
+
+    #[cfg(feature = "settings")]
+    if settings.settings_portal.enabled {
+        use xdg_desktop_portal_gigas_app::{SettingsService, StdScriptRunner};
+        let service = SettingsService::new(settings.settings_portal.clone(), StdScriptRunner);
+        if let Some(resolved) = service.validate_script()? {
+            writeln!(out, "settings.script: {}", resolved.display())?;
+        } else {
+            writeln!(out, "settings: static")?;
+        }
+    } else {
+        writeln!(out, "settings: disabled")?;
+    }
+
+    #[cfg(feature = "inhibit")]
+    if settings.inhibit.enabled {
+        use xdg_desktop_portal_gigas_app::{InhibitService, StdScriptRunner};
+        let service = InhibitService::new(settings.inhibit.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "inhibit.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "inhibit: disabled")?;
+    }
 
     Ok(())
 }
@@ -97,12 +247,47 @@ fn run_daemon(settings: &Settings) -> Result<(), CliError> {
     crate::dbus::serve(settings)
 }
 
-fn format_capabilities() -> String {
-    PortalCapability::enabled()
+fn format_capabilities(settings: &Settings) -> String {
+    settings
+        .enabled_interfaces()
         .into_iter()
-        .map(|cap| format!("\"{}\"", cap.interface_name()))
+        .map(|name| format!("\"{name}\""))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+#[cfg(feature = "filechooser")]
+fn format_paths(paths: &[std::path::PathBuf]) -> String {
+    paths
+        .iter()
+        .map(|p| format!("{:?}", p.display().to_string()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
+fn print_extra_env(
+    out: &mut impl Write,
+    section: &str,
+    env: &std::collections::BTreeMap<String, String>,
+) -> io::Result<()> {
+    if !env.is_empty() {
+        writeln!(out)?;
+        writeln!(out, "[{section}.env]")?;
+        for (k, v) in env {
+            writeln!(out, "{k} = {v:?}")?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

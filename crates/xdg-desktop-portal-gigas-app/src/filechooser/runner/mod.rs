@@ -1,104 +1,11 @@
-//! `ScriptRunner` port and synchronous standard-library implementation.
+//! `ScriptRunner` re-exports for the `filechooser` module.
 
-use std::io::Read;
-use std::process::{Command, Stdio};
+pub use crate::runner::{MAX_CAPTURED_STDERR_BYTES, RunOutcome, ScriptRunner, StdScriptRunner};
 
-use xdg_desktop_portal_gigas_core::filechooser::ScriptInvocation;
-
+#[cfg(test)]
 use crate::cancel::CancelToken;
-use crate::error::AppError;
-
-/// Maximum bytes of child stderr retained for diagnostics.
-pub const MAX_CAPTURED_STDERR_BYTES: usize = 16 * 1024;
-
-/// Outcome of running a user chooser script.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RunOutcome {
-    /// Exit status code, or `None` if terminated by a signal.
-    pub exit_code: Option<i32>,
-    /// `true` if the process was stopped because the request was cancelled.
-    pub cancelled: bool,
-    /// Bounded UTF-8-lossy stderr captured from the script.
-    pub stderr: String,
-}
-
-impl RunOutcome {
-    /// Returns `true` when the script exited normally with code `0` and was not cancelled.
-    #[must_use]
-    pub const fn is_success(&self) -> bool {
-        !self.cancelled && matches!(self.exit_code, Some(0))
-    }
-}
-
-/// Port for executing a resolved chooser [`ScriptInvocation`].
-///
-/// The binary crate supplies an async-backed runner that kills the subprocess immediately when
-/// `cancel` fires; tests supply a hand-written fake.
-pub trait ScriptRunner: Send + Sync {
-    /// Runs `invocation` until it completes or `cancel` is triggered.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`AppError::ScriptSpawn`] if the script process cannot be started.
-    fn run(
-        &self,
-        invocation: &ScriptInvocation,
-        cancel: &CancelToken,
-    ) -> Result<RunOutcome, AppError>;
-}
-
-/// Synchronous [`ScriptRunner`] backed by [`std::process::Command`].
-///
-/// Runs the script directly (`execve`, never through a shell) with stdin detached and stderr
-/// captured up to [`MAX_CAPTURED_STDERR_BYTES`].
-#[derive(Debug, Clone, Copy, Default)]
-pub struct StdScriptRunner;
-
-impl ScriptRunner for StdScriptRunner {
-    fn run(
-        &self,
-        invocation: &ScriptInvocation,
-        cancel: &CancelToken,
-    ) -> Result<RunOutcome, AppError> {
-        if cancel.is_cancelled() {
-            return Ok(RunOutcome {
-                exit_code: None,
-                cancelled: true,
-                stderr: String::new(),
-            });
-        }
-
-        let mut cmd = Command::new(&invocation.script);
-        cmd.args(&invocation.args)
-            .envs(&invocation.env)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped());
-
-        let mut child = cmd.spawn().map_err(|source| AppError::ScriptSpawn {
-            command: invocation.script.clone(),
-            source,
-        })?;
-
-        let mut stderr_buf = Vec::new();
-        if let Some(stderr) = child.stderr.take() {
-            let _ = stderr
-                .take(MAX_CAPTURED_STDERR_BYTES as u64)
-                .read_to_end(&mut stderr_buf);
-        }
-
-        let status = child.wait().map_err(|source| AppError::ScriptSpawn {
-            command: invocation.script.clone(),
-            source,
-        })?;
-
-        Ok(RunOutcome {
-            exit_code: status.code(),
-            cancelled: cancel.is_cancelled(),
-            stderr: String::from_utf8_lossy(&stderr_buf).into_owned(),
-        })
-    }
-}
+#[cfg(test)]
+use xdg_desktop_portal_gigas_core::filechooser::ScriptInvocation;
 
 #[cfg(test)]
 mod tests;

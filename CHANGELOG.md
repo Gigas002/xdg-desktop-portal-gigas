@@ -4,6 +4,67 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Seven new modular, Cargo-feature-gated XDG desktop portal backends (all 8 enabled in
+  `default`) with runtime `enabled = true | false` toggles per section in `config.toml`:
+  - `org.freedesktop.impl.portal.Screenshot` (`Screenshot` via `screenshot.sh` and
+    `PickColor` via `colorpicker.sh`, supporting `#RRGGBB`, `#RRGGBBAA`, `rgb(...)`, and
+    normalized float RGB outputs).
+  - `org.freedesktop.impl.portal.AppChooser` (`ChooseApplication` and `UpdateChoices` via
+    `appchooser.sh`).
+  - `org.freedesktop.impl.portal.Wallpaper` (`SetWallpaperURI` via `wallpaper.sh` with
+    `set-on` and `show-preview` confirmation support).
+  - `org.freedesktop.impl.portal.Notification` (`AddNotification`, `RemoveNotification`, and
+    `ActionInvoked` signal via `notification.sh`).
+  - `org.freedesktop.impl.portal.Access` (`AccessDialog` via `access.sh`).
+  - `org.freedesktop.impl.portal.Settings` (`ReadAll`, `Read`, `ReadOne`, and
+    `SettingChanged` signal) backed by static `[settings]` appearance keys (`color_scheme`,
+    `accent_color`, `contrast`), arbitrary `[settings.namespaces.<ns>]` maps (e.g.
+    `org.gnome.desktop.interface`), and an optional `settings.sh` dynamic override script.
+  - `org.freedesktop.impl.portal.Inhibit` (`Inhibit`, `CreateMonitor`, `QueryEndResponse`,
+    and `org.freedesktop.impl.portal.Session.Close`) holding `inhibit.sh` until
+    `Request.Close`.
+- Generic script templates (`examples/screenshot.sh`, `examples/colorpicker.sh`,
+  `examples/appchooser.sh`, `examples/wallpaper.sh`, `examples/notification.sh`,
+  `examples/access.sh`, `examples/inhibit.sh`, `examples/settings.sh`).
+- Ready-to-use presets in `examples/presets/` (`filechooser-yazi-alacritty.sh`,
+  `screenshot-wayshot-waysip.sh`, `colorpicker-wayshot.sh`, `appchooser-tofi.sh`,
+  `wallpaper-awww-imgvwr.sh`, `wallpaper-hyprpaper-imgvwr.sh`, `notification-notred.sh`,
+  `access-tofi.sh`, `inhibit-systemd.sh`).
+- End-to-end private `dbus-daemon` integration tests covering all 8 portals and runtime
+  `enabled = false` toggling.
+
+### Changed
+
+- Updated `data/gigas.portal` and `examples/config.toml` to expose all 8 portal interfaces.
+- Added `version` D-Bus property (`4`) to `org.freedesktop.impl.portal.FileChooser` and
+  runtime `filechooser.enabled` toggle.
+- `--check-config` now validates scripts only for enabled portals and reports disabled
+  portals cleanly.
+
+### Fixed
+
+- Fixed `org.freedesktop.impl.portal.Inhibit.CreateMonitor` D-Bus return signature to match
+  the XDG spec (`u` instead of `(ua{sv})`), added the `StateChanged` signal, validated
+  `inhibit.sh` upfront in `Inhibit`, and cancelled all active inhibit subprocesses on
+  daemon shutdown (`SIGTERM`, `SIGINT`, or `NameLost`) so `--replace` / shutdown never hangs.
+- Added the `SupportedOptions` D-Bus property required by `Notification` v2, added GLib
+  serialized `GIcon` (`(sv)` themed/file) decoding for `AddNotification` icons, and added
+  `--` option separators before user-controlled arguments in `notification-notred.sh` and
+  `filechooser-yazi-alacritty.sh`.
+- Drained remaining child `stderr` bytes to sink past the 16 KiB capture cap in both
+  `TokioScriptRunner` and `StdScriptRunner` so verbose scripts (such as `--log-level debug`
+  traces) never receive `SIGPIPE`.
+- Replaced predictable `screenshot-<pid>-<seq>.png` filenames in `ScreenshotService` with
+  unique RAII `NamedTempFile` targets in `screenshot.save_dir` that are cleaned up
+  automatically on cancel, failure, or custom-path output and kept only on success.
+- Added finite `f64` (`d`) setting value support in `[settings.namespaces.*]` and
+  `settings.sh` (e.g. `org.gnome.desktop.interface` `text-scaling-factor`).
+- Fixed D-Bus `version` property casing across all portal interfaces and `Session` to export
+  lowercase `version` per XDG portal XML specifications (instead of `zbus`'s PascalCase
+  `Version` default).
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

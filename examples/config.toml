@@ -1,26 +1,85 @@
 # Example configuration for xdg-desktop-portal-gigas.
 # Place at ~/.config/xdg-desktop-portal-gigas/config.toml.
-# Every key below is set to its built-in default value.
+# Every uncommented key below is set to its built-in default value.
+#
+# Script filenames are searched in:
+#   1. ~/.config/xdg-desktop-portal-gigas/
+#   2. ~/.config/xdg-desktop-portal-gigas/scripts/
+# Explicit paths (including `~/...`) are also supported. All scripts must be executable.
+# Set `enabled = false` under any portal section to disable that D-Bus interface at runtime.
 
 log_level = "warn"
 
 [filechooser]
-# Script filename searched in ~/.config/xdg-desktop-portal-gigas/ and
-# ~/.config/xdg-desktop-portal-gigas/scripts/, or an explicit path (`~` supported).
-# Must be executable. No file manager is hardcoded in the portal binary.
+enabled = true
 script = "chooser.sh"
-
-# Fallback starting directory when no suggested or last directory is available.
 default_dir = "~"
-
 # Starting directory mode for OpenFile: "suggested" | "default" | "last"
 open_mode = "suggested"
-
 # Starting directory mode for SaveFile and SaveFiles: "suggested" | "default" | "last"
 save_mode = "suggested"
-
 # Create a temporary placeholder file with save instructions for SaveFile.
 create_help_file = true
 
-# Extra environment variables passed to the chooser script.
 [filechooser.env]
+
+[screenshot]
+enabled = true
+script = "screenshot.sh"
+colorpicker_script = "colorpicker.sh"
+# Directory where suggested screenshot paths are created before invoking screenshot.sh.
+save_dir = "~/.cache/xdg-desktop-portal-gigas/screenshots"
+
+[screenshot.env]
+
+[appchooser]
+enabled = true
+script = "appchooser.sh"
+
+[appchooser.env]
+
+[wallpaper]
+enabled = true
+script = "wallpaper.sh"
+
+[wallpaper.env]
+
+[notification]
+enabled = true
+script = "notification.sh"
+
+[notification.env]
+
+[access]
+enabled = true
+script = "access.sh"
+
+[access.env]
+
+[settings]
+enabled = true
+# Standard org.freedesktop.appearance settings:
+# color_scheme: "default" | "dark" | "light"
+color_scheme = "default"
+# Optional hex accent color ("#RRGGBB"), e.g.:
+# accent_color = "#89b4fa"
+# contrast: "normal" | "high"
+contrast = "normal"
+# Optional dynamic override script (tab-separated `namespace\tkey\ttype\tvalue` lines):
+# script = "settings.sh"
+
+[settings.env]
+
+# Optional extra namespaces to replace xdg-desktop-portal-gtk (uncomment to expose):
+# [settings.namespaces."org.gnome.desktop.interface"]
+# color-scheme = "prefer-dark"
+# gtk-theme = "Adwaita-dark"
+# icon-theme = "Papirus-Dark"
+# cursor-theme = "Adwaita"
+# font-name = "Sans 11"
+
+[inhibit]
+enabled = true
+script = "inhibit.sh"
+
+[inhibit.env]

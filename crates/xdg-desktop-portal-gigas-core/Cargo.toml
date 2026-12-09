@@ -11,8 +11,24 @@ repository.workspace = true
 thiserror.workspace = true
 
 [features]
-default = ["filechooser"]
+default = [
+    "filechooser",
+    "screenshot",
+    "appchooser",
+    "wallpaper",
+    "notification",
+    "access",
+    "settings",
+    "inhibit",
+]
 filechooser = []
+screenshot = []
+appchooser = []
+wallpaper = []
+notification = []
+access = []
+settings = []
+inhibit = []
 
 [lints]
 workspace = true

@@ -88,6 +88,7 @@ impl PortalGuard {
             .env("HOME", home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("XDG_STATE_HOME", home.join(".local/state"))
+            .env("XDG_CACHE_HOME", home.join(".cache"))
             .env("PATH", std::env::var("PATH").unwrap_or_default())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -434,6 +435,600 @@ XDP_GIGAS_CUSTOM_CMD = "{handler}"
             let (code, res) = open_task.await.expect("join open task");
             assert_eq!(code, 1, "Request.Close must yield Cancelled (1)");
             assert!(res.is_empty());
+        });
+    }
+}
+
+#[cfg(all(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
+mod modular_portals_dbus {
+    use std::collections::HashMap;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use zbus::{OwnedObjectPath, OwnedVariant, Proxy, Variant};
+
+    use super::*;
+
+    fn ov<T: Into<Variant<'static>>>(v: T) -> OwnedVariant {
+        v.into().try_into_owned().expect("owned variant")
+    }
+
+    fn write_exec(path: &Path, content: &str) {
+        fs::write(path, content).expect("write script");
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+
+    #[test]
+    fn dbus_all_modular_portals_end_to_end() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+
+        rt.block_on(async {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+
+            let notif_log = home.path().join("notif.log");
+            let wallpaper_log = home.path().join("wallpaper.log");
+            let inhibit_started = home.path().join("inhibit_started");
+            let sample_img = home.path().join("wall.png");
+            fs::write(&sample_img, "PNG").expect("write wall");
+
+            write_exec(
+                &app_cfg.join("screenshot.sh"),
+                r#"#!/bin/sh
+set -eu
+if [ "${XDP_GIGAS_APP_ID:-}" = "org.test.Cancel" ]; then
+    : > "$XDP_GIGAS_OUT"
+    exit 0
+fi
+printf 'FAKEPNG:%s' "$XDP_GIGAS_INTERACTIVE" > "$XDP_GIGAS_IMAGE_OUT"
+printf '%s\n' "$XDP_GIGAS_IMAGE_OUT" > "$XDP_GIGAS_OUT"
+"#,
+            );
+
+            write_exec(
+                &app_cfg.join("colorpicker.sh"),
+                r#"#!/bin/sh
+set -eu
+printf '#ff8000\n' > "$XDP_GIGAS_OUT"
+"#,
+            );
+
+            write_exec(
+                &app_cfg.join("appchooser.sh"),
+                r#"#!/bin/sh
+set -eu
+if [ "${XDP_GIGAS_TITLE:-}" = "Cancel" ]; then
+    : > "$XDP_GIGAS_OUT"
+    exit 0
+fi
+first="$(head -n 1 "$XDP_GIGAS_CHOICES_FILE")"
+printf '%s.desktop\n' "$first" > "$XDP_GIGAS_OUT"
+"#,
+            );
+
+            write_exec(
+                &app_cfg.join("wallpaper.sh"),
+                &format!(
+                    r#"#!/bin/sh
+set -eu
+if [ "${{XDP_GIGAS_SHOW_PREVIEW:-0}}" = "1" ]; then
+    printf 'cancel\n' > "$XDP_GIGAS_OUT"
+    exit 0
+fi
+printf '%s|%s\n' "$XDP_GIGAS_SET_ON" "$XDP_GIGAS_PATH" > '{log}'
+: > "$XDP_GIGAS_OUT"
+"#,
+                    log = wallpaper_log.display(),
+                ),
+            );
+
+            write_exec(
+                &app_cfg.join("notification.sh"),
+                &format!(
+                    r#"#!/bin/sh
+set -eu
+printf '%s|%s|%s|%s|%s\n' "$XDP_GIGAS_MODE" "$XDP_GIGAS_NOTIFICATION_ID" "${{XDP_GIGAS_PRIORITY:-}}" "${{XDP_GIGAS_TITLE:-}}" "${{XDP_GIGAS_ICON:-}}" >> '{log}'
+"#,
+                    log = notif_log.display(),
+                ),
+            );
+
+            write_exec(
+                &app_cfg.join("access.sh"),
+                r#"#!/bin/sh
+set -eu
+if [ "$XDP_GIGAS_TITLE" = "Allow Me" ]; then
+    printf 'grant\n' > "$XDP_GIGAS_OUT"
+else
+    printf 'deny\n' > "$XDP_GIGAS_OUT"
+fi
+"#,
+            );
+
+            write_exec(
+                &app_cfg.join("settings.sh"),
+                "#!/bin/sh\nset -eu\nprintf 'org.freedesktop.appearance\\tcontrast\\tu32\\t1\\n' > \"$XDP_GIGAS_OUT\"\n",
+            );
+
+            write_exec(
+                &app_cfg.join("inhibit.sh"),
+                &format!(
+                    "#!/bin/sh\nset -eu\nprintf '%s' \"$XDP_GIGAS_FLAGS\" > '{marker}.tmp'\nmv '{marker}.tmp' '{marker}'\nexec sleep 60\n",
+                    marker = inhibit_started.display(),
+                ),
+            );
+
+            fs::write(
+                app_cfg.join("config.toml"),
+                r##"
+log_level = "debug"
+
+[filechooser]
+enabled = false
+
+[settings]
+color_scheme = "dark"
+accent_color = "#89b4fa"
+contrast = "normal"
+script = "settings.sh"
+
+[settings.namespaces."org.gnome.desktop.interface"]
+gtk-theme = "Adwaita-dark"
+text-scaling-factor = 1.25
+"##,
+            )
+            .expect("write config.toml");
+
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+
+            let _daemon = PortalGuard::spawn(home.path(), &bus.address, &[]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+
+            // 1. Screenshot + PickColor (verify lowercase XDG `version` property too)
+            let shot_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Screenshot",
+            )
+            .await
+            .expect("screenshot proxy");
+            let shot_ver: u32 = shot_proxy
+                .get_property("version")
+                .await
+                .expect("lowercase version property");
+            assert_eq!(shot_ver, 2);
+            let mut s_opts = HashMap::new();
+            s_opts.insert("interactive".to_string(), ov(true));
+            let h_s1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/s1").unwrap();
+            let (code, res): (u32, HashMap<String, OwnedVariant>) = shot_proxy
+                .call("Screenshot", &(h_s1, "org.test.Shot", "", s_opts))
+                .await
+                .expect("Screenshot call");
+            assert_eq!(code, 0);
+            let uri = String::try_from(res.get("uri").expect("uri").try_clone().unwrap()).unwrap();
+            assert!(uri.starts_with("file:///"));
+            assert!(uri.ends_with(".png"));
+
+            let h_s2 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/s2").unwrap();
+            let empty: HashMap<String, OwnedVariant> = HashMap::new();
+            let (code, res): (u32, HashMap<String, OwnedVariant>) = shot_proxy
+                .call("Screenshot", &(h_s2, "org.test.Cancel", "", empty.clone()))
+                .await
+                .expect("Screenshot cancel");
+            assert_eq!(code, 1);
+            assert!(res.is_empty());
+
+            let h_c1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/c1").unwrap();
+            let (code, res): (u32, HashMap<String, OwnedVariant>) = shot_proxy
+                .call("PickColor", &(h_c1, "org.test.Color", "", empty.clone()))
+                .await
+                .expect("PickColor call");
+            assert_eq!(code, 0);
+            let (r, g, b): (f64, f64, f64) =
+                TryFrom::try_from(res.get("color").expect("color").try_clone().unwrap()).unwrap();
+            assert!((r - 1.0).abs() < 1e-6);
+            assert!((g - 128.0 / 255.0).abs() < 1e-6);
+            assert!(b.abs() < 1e-6);
+
+            // 2. AppChooser
+            let app_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.AppChooser",
+            )
+            .await
+            .expect("appchooser proxy");
+            let h_a1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/a1").unwrap();
+            let (code, res): (u32, HashMap<String, OwnedVariant>) = app_proxy
+                .call(
+                    "ChooseApplication",
+                    &(
+                        h_a1,
+                        "org.test.App",
+                        "",
+                        vec!["firefox".to_string(), "chromium".to_string()],
+                        empty.clone(),
+                    ),
+                )
+                .await
+                .expect("ChooseApplication");
+            assert_eq!(code, 0);
+            let choice =
+                String::try_from(res.get("choice").expect("choice").try_clone().unwrap()).unwrap();
+            assert_eq!(choice, "firefox");
+
+            // 3. Wallpaper (apply + cancel preview)
+            let wall_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Wallpaper",
+            )
+            .await
+            .expect("wallpaper proxy");
+            let wall_uri = format!("file://{}", sample_img.display());
+            let mut w_opts = HashMap::new();
+            w_opts.insert("set-on".to_string(), ov("both"));
+            let h_w1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/w1").unwrap();
+            let code: u32 = wall_proxy
+                .call(
+                    "SetWallpaperURI",
+                    &(h_w1, "org.test.Wall", "", wall_uri.clone(), w_opts),
+                )
+                .await
+                .expect("SetWallpaperURI");
+            assert_eq!(code, 0);
+            let logged_wall = fs::read_to_string(&wallpaper_log).expect("read wall log");
+            assert!(logged_wall.starts_with("both|"));
+
+            let mut w_prev = HashMap::new();
+            w_prev.insert("show-preview".to_string(), ov(true));
+            let h_w2 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/w2").unwrap();
+            let code: u32 = wall_proxy
+                .call(
+                    "SetWallpaperURI",
+                    &(h_w2, "org.test.Wall", "", wall_uri, w_prev),
+                )
+                .await
+                .expect("SetWallpaperURI preview cancel");
+            assert_eq!(code, 1);
+
+            // 4. Notification (v2 SupportedOptions + GLib GIcon (sv) decoding)
+            let notif_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Notification",
+            )
+            .await
+            .expect("notif proxy");
+            let notif_ver: u32 = notif_proxy
+                .get_property("version")
+                .await
+                .expect("Notification lowercase version property");
+            assert_eq!(notif_ver, 2);
+            let supported_opts: HashMap<String, OwnedVariant> = notif_proxy
+                .get_property("SupportedOptions")
+                .await
+                .expect("Notification.SupportedOptions property");
+            assert!(supported_opts.is_empty());
+
+            let mut n_map = HashMap::new();
+            n_map.insert("title".to_string(), ov("Build Done"));
+            n_map.insert("body".to_string(), ov("All checks passed"));
+            n_map.insert("priority".to_string(), ov("urgent"));
+            n_map.insert(
+                "icon".to_string(),
+                ov((
+                    "themed".to_string(),
+                    ov(vec!["dialog-information".to_string()]),
+                )),
+            );
+            notif_proxy
+                .call::<_, _, ()>("AddNotification", &("org.test.Notif", "n1", n_map))
+                .await
+                .expect("AddNotification");
+            notif_proxy
+                .call::<_, _, ()>("RemoveNotification", &("org.test.Notif", "n1"))
+                .await
+                .expect("RemoveNotification");
+            let n_log = fs::read_to_string(&notif_log).expect("read notif log");
+            assert!(n_log.contains("add|n1|urgent|Build Done|dialog-information"));
+            assert!(n_log.contains("remove|n1|||"));
+
+            // 5. Access
+            let access_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Access",
+            )
+            .await
+            .expect("access proxy");
+            let h_x1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/x1").unwrap();
+            let (code, _): (u32, HashMap<String, OwnedVariant>) = access_proxy
+                .call(
+                    "AccessDialog",
+                    &(
+                        h_x1,
+                        "org.test.Access",
+                        "",
+                        "Allow Me",
+                        "Sub",
+                        "Body",
+                        empty.clone(),
+                    ),
+                )
+                .await
+                .expect("AccessDialog grant");
+            assert_eq!(code, 0);
+
+            let h_x2 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/x2").unwrap();
+            let (code, _): (u32, HashMap<String, OwnedVariant>) = access_proxy
+                .call(
+                    "AccessDialog",
+                    &(
+                        h_x2,
+                        "org.test.Access",
+                        "",
+                        "Block Me",
+                        "Sub",
+                        "Body",
+                        empty.clone(),
+                    ),
+                )
+                .await
+                .expect("AccessDialog deny");
+            assert_eq!(code, 1);
+
+            // 6. Settings (static + custom namespace + dynamic settings.sh override + NotFound)
+            let settings_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Settings",
+            )
+            .await
+            .expect("settings proxy");
+            let settings_ver: u32 = settings_proxy
+                .get_property("version")
+                .await
+                .expect("Settings lowercase version property");
+            assert_eq!(settings_ver, 2);
+            let scheme_val: OwnedVariant = settings_proxy
+                .call("ReadOne", &("org.freedesktop.appearance", "color-scheme"))
+                .await
+                .expect("ReadOne color-scheme");
+            assert_eq!(u32::try_from(scheme_val).unwrap(), 1);
+
+            // Dynamic settings.sh overrides contrast from 0 -> 1.
+            let contrast_val: OwnedVariant = settings_proxy
+                .call("Read", &("org.freedesktop.appearance", "contrast"))
+                .await
+                .expect("Read contrast");
+            assert_eq!(u32::try_from(contrast_val).unwrap(), 1);
+
+            let accent_val: OwnedVariant = settings_proxy
+                .call("ReadOne", &("org.freedesktop.appearance", "accent-color"))
+                .await
+                .expect("ReadOne accent-color");
+            let (ar, ag, ab): (f64, f64, f64) = TryFrom::try_from(accent_val).unwrap();
+            assert!((ar - 0x89 as f64 / 255.0).abs() < 1e-6);
+            assert!((ag - 0xb4 as f64 / 255.0).abs() < 1e-6);
+            assert!((ab - 0xfa as f64 / 255.0).abs() < 1e-6);
+
+            let all: HashMap<String, HashMap<String, OwnedVariant>> = settings_proxy
+                .call("ReadAll", &(vec!["org.gnome.desktop.*".to_string()],))
+                .await
+                .expect("ReadAll gnome");
+            let theme = String::try_from(
+                all["org.gnome.desktop.interface"]["gtk-theme"]
+                    .try_clone()
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(theme, "Adwaita-dark");
+            let scale = f64::try_from(
+                all["org.gnome.desktop.interface"]["text-scaling-factor"]
+                    .try_clone()
+                    .unwrap(),
+            )
+            .unwrap();
+            assert!((scale - 1.25).abs() < 1e-9);
+
+            let missing: Result<OwnedVariant, _> = settings_proxy
+                .call("ReadOne", &("org.freedesktop.appearance", "nonexistent"))
+                .await;
+            assert!(missing.is_err());
+
+            // 7. Inhibit + Request.Close + CreateMonitor + Session.Close
+            let inhibit_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Inhibit",
+            )
+            .await
+            .expect("inhibit proxy");
+            let h_i1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/i1").unwrap();
+            let mut i_opts = HashMap::new();
+            i_opts.insert("reason".to_string(), ov("Playing video"));
+            inhibit_proxy
+                .call::<_, _, ()>("Inhibit", &(h_i1.clone(), "org.test.Player", "", 12u32, i_opts))
+                .await
+                .expect("Inhibit call");
+
+            while !inhibit_started.exists() {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(
+                fs::read_to_string(&inhibit_started).expect("read marker"),
+                "suspend,idle"
+            );
+
+            let req_proxy = Proxy::new(&conn, BUS_NAME, h_i1, REQUEST_IFACE)
+                .await
+                .expect("inhibit request proxy");
+            req_proxy
+                .call::<_, _, ()>("Close", &())
+                .await
+                .expect("Request.Close for Inhibit");
+
+            let h_m1 =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/m1").unwrap();
+            let sess = OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/session/2/s1")
+                .unwrap();
+            let code: u32 = inhibit_proxy
+                .call(
+                    "CreateMonitor",
+                    &(h_m1, sess.clone(), "org.test.Player", ""),
+                )
+                .await
+                .expect("CreateMonitor");
+            assert_eq!(code, 0);
+
+            inhibit_proxy
+                .call::<_, _, ()>("QueryEndResponse", &(sess.clone(),))
+                .await
+                .expect("QueryEndResponse");
+
+            let sess_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                sess,
+                "org.freedesktop.impl.portal.Session",
+            )
+            .await
+            .expect("session proxy");
+            sess_proxy
+                .call::<_, _, ()>("Close", &())
+                .await
+                .expect("Session.Close");
+
+            // 8. Verify runtime-disabled filechooser interface is NOT exported
+            let fc_proxy = Proxy::new(&conn, BUS_NAME, OBJECT_PATH, FILECHOOSER_IFACE)
+                .await
+                .expect("fc proxy");
+            let h_fc =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/fc").unwrap();
+            let disabled_res: Result<(u32, HashMap<String, OwnedVariant>), _> = fc_proxy
+                .call("OpenFile", &(h_fc, "org.test.App", "", "Title", empty))
+                .await;
+            assert!(
+                disabled_res.is_err(),
+                "filechooser has enabled = false so OpenFile must fail"
+            );
+        });
+    }
+
+    #[test]
+    fn dbus_replace_exits_cleanly_while_inhibit_is_active() {
+        // Regression: daemon shutdown/NameLost previously did not cancel active Inhibit
+        // subprocesses, causing Tokio's runtime drop to block waiting for `sleep` until timeout.
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+
+        rt.block_on(async {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+
+            let marker = home.path().join("inhibit_active");
+            write_exec(
+                &app_cfg.join("inhibit.sh"),
+                &format!(
+                    "#!/bin/sh\nset -eu\nprintf '%s' \"$$\" > '{m}.tmp'\nmv '{m}.tmp' '{m}'\nexec sleep 60\n",
+                    m = marker.display(),
+                ),
+            );
+
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+
+            let mut first = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+
+            let inhibit_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Inhibit",
+            )
+            .await
+            .expect("inhibit proxy");
+            let handle =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/7/i1").unwrap();
+            let opts: HashMap<String, OwnedVariant> = HashMap::new();
+            inhibit_proxy
+                .call::<_, _, ()>("Inhibit", &(handle, "org.test.Holder", "", 8u32, opts))
+                .await
+                .expect("Inhibit call");
+
+            while !marker.exists() {
+                tokio::task::yield_now().await;
+            }
+
+            // Replace the running daemon; the first instance must cancel its active inhibit
+            // subprocess and exit cleanly with code 0 without hanging on `sleep 60`.
+            let _second =
+                PortalGuard::spawn(home.path(), &bus.address, &["--no-config", "--replace"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+
+            let status = first.0.wait().expect("wait for replaced daemon");
+            assert!(
+                status.success(),
+                "replaced daemon with active inhibit should exit 0, got {status:?}"
+            );
+
+            // Verify the inhibitor subprocess itself was terminated (not orphaned).
+            let pid = fs::read_to_string(&marker).expect("read inhibit pid");
+            assert!(
+                !Path::new(&format!("/proc/{}", pid.trim())).exists(),
+                "inhibit subprocess pid {pid} should not remain alive after daemon exit"
+            );
         });
     }
 }

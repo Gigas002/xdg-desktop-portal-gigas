@@ -103,32 +103,72 @@ fn missing_explicit_config_and_invalid_toml_exit_2() {
 }
 
 #[test]
-fn example_config_and_example_chooser_script_are_valid() {
+fn example_config_and_example_scripts_are_valid() {
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let example_cfg = repo_root.join("examples/config.toml");
-    let example_script = repo_root.join("examples/chooser.sh");
 
-    // Verify POSIX shell syntax of examples/chooser.sh.
-    let syntax = Command::new("sh")
-        .arg("-n")
-        .arg(&example_script)
-        .output()
-        .expect("run sh -n");
-    assert!(
-        syntax.status.success(),
-        "examples/chooser.sh syntax error: {}",
-        String::from_utf8_lossy(&syntax.stderr)
-    );
+    let templates = [
+        "chooser.sh",
+        "screenshot.sh",
+        "colorpicker.sh",
+        "appchooser.sh",
+        "wallpaper.sh",
+        "notification.sh",
+        "access.sh",
+        "inhibit.sh",
+        "settings.sh",
+    ];
+    let presets = [
+        "filechooser-yazi-alacritty.sh",
+        "screenshot-wayshot-waysip.sh",
+        "colorpicker-wayshot.sh",
+        "appchooser-tofi.sh",
+        "wallpaper-awww-imgvwr.sh",
+        "wallpaper-hyprpaper-imgvwr.sh",
+        "notification-notred.sh",
+        "access-tofi.sh",
+        "inhibit-systemd.sh",
+    ];
+
+    // Verify POSIX shell syntax of all shipped templates and presets.
+    for name in templates {
+        let script = repo_root.join("examples").join(name);
+        let syntax = Command::new("sh")
+            .arg("-n")
+            .arg(&script)
+            .output()
+            .expect("run sh -n");
+        assert!(
+            syntax.status.success(),
+            "examples/{name} syntax error: {}",
+            String::from_utf8_lossy(&syntax.stderr)
+        );
+    }
+    for name in presets {
+        let script = repo_root.join("examples/presets").join(name);
+        let syntax = Command::new("sh")
+            .arg("-n")
+            .arg(&script)
+            .output()
+            .expect("run sh -n");
+        assert!(
+            syntax.status.success(),
+            "examples/presets/{name} syntax error: {}",
+            String::from_utf8_lossy(&syntax.stderr)
+        );
+    }
 
     // Copy examples into an isolated HOME and run --check-config.
     let home = tempfile::tempdir().expect("tempdir");
     let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
     fs::create_dir_all(&app_cfg).expect("mkdir");
     fs::copy(&example_cfg, app_cfg.join("config.toml")).expect("copy config");
-    let dst_script = app_cfg.join("chooser.sh");
-    fs::copy(&example_script, &dst_script).expect("copy script");
-    #[cfg(unix)]
-    fs::set_permissions(&dst_script, fs::Permissions::from_mode(0o755)).expect("chmod");
+    for name in templates {
+        let dst = app_cfg.join(name);
+        fs::copy(repo_root.join("examples").join(name), &dst).expect("copy script");
+        #[cfg(unix)]
+        fs::set_permissions(&dst, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
 
     let check = Command::new(bin())
         .arg("--check-config")
@@ -136,6 +176,7 @@ fn example_config_and_example_chooser_script_are_valid() {
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path().join(".config"))
         .env("XDG_STATE_HOME", home.path().join(".local/state"))
+        .env("XDG_CACHE_HOME", home.path().join(".cache"))
         .output()
         .expect("run --check-config");
     assert!(
@@ -145,4 +186,49 @@ fn example_config_and_example_chooser_script_are_valid() {
     );
     let stdout = String::from_utf8(check.stdout).expect("utf8");
     assert!(stdout.contains("config: ok"));
+}
+
+#[test]
+fn check_config_skips_scripts_for_disabled_portals() {
+    let home = tempfile::tempdir().expect("tempdir");
+    let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+    fs::create_dir_all(&app_cfg).expect("mkdir");
+    fs::write(
+        app_cfg.join("config.toml"),
+        r#"
+[filechooser]
+enabled = false
+[screenshot]
+enabled = false
+[appchooser]
+enabled = false
+[wallpaper]
+enabled = false
+[notification]
+enabled = false
+[access]
+enabled = false
+[settings]
+enabled = true
+color_scheme = "dark"
+[inhibit]
+enabled = false
+"#,
+    )
+    .expect("write config");
+
+    let check = Command::new(bin())
+        .arg("--check-config")
+        .env_clear()
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env("XDG_STATE_HOME", home.path().join(".local/state"))
+        .env("XDG_CACHE_HOME", home.path().join(".cache"))
+        .output()
+        .expect("run --check-config");
+    assert!(
+        check.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&check.stderr)
+    );
 }

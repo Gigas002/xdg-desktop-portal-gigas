@@ -52,8 +52,8 @@ flowchart TD
 
 | Concern | Owner | Never in |
 | ------- | ------- | -------- |
-| Portal domain rules, URI encoding, script invocation model, output parsing | `xdg-desktop-portal-gigas-core` | anything with IO, D-Bus, or UI |
-| Portal use cases (`FileChooserService`), script resolution, state store, help-file lifecycle, `ScriptRunner` port | `xdg-desktop-portal-gigas-app` | the core, the binary's CLI/config/D-Bus wiring |
+| Portal domain rules, URI encoding, shared script invocation model, output parsing | `xdg-desktop-portal-gigas-core` | anything with IO, D-Bus, or UI |
+| Portal use cases (`FileChooser`, `Screenshot`, `AppChooser`, `Wallpaper`, `Notification`, `Access`, `Settings`, `Inhibit`), script resolution, state store, help-file lifecycle, `ScriptRunner` port | `xdg-desktop-portal-gigas-app` | the core, the binary's CLI/config/D-Bus wiring |
 | CLI, TOML config, settings resolution, logging, D-Bus server (`zbus`), process cancellation runner | `xdg-desktop-portal-gigas` | libraries |
 
 **Headless first**: everything the project does runs without a UI (the core and the use

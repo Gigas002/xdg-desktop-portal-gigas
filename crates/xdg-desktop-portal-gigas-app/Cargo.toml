@@ -17,10 +17,52 @@ xdg-desktop-portal-gigas-core.workspace = true
 tempfile.workspace = true
 
 [features]
-default = ["filechooser"]
+default = [
+    "filechooser",
+    "screenshot",
+    "appchooser",
+    "wallpaper",
+    "notification",
+    "access",
+    "settings",
+    "inhibit",
+]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
     "dep:tempfile",
+    "dep:tracing",
+]
+screenshot = [
+    "xdg-desktop-portal-gigas-core/screenshot",
+    "dep:tempfile",
+    "dep:tracing",
+]
+appchooser = [
+    "xdg-desktop-portal-gigas-core/appchooser",
+    "dep:tempfile",
+    "dep:tracing",
+]
+wallpaper = [
+    "xdg-desktop-portal-gigas-core/wallpaper",
+    "dep:tempfile",
+    "dep:tracing",
+]
+notification = [
+    "xdg-desktop-portal-gigas-core/notification",
+    "dep:tracing",
+]
+access = [
+    "xdg-desktop-portal-gigas-core/access",
+    "dep:tempfile",
+    "dep:tracing",
+]
+settings = [
+    "xdg-desktop-portal-gigas-core/settings",
+    "dep:tempfile",
+    "dep:tracing",
+]
+inhibit = [
+    "xdg-desktop-portal-gigas-core/inhibit",
     "dep:tracing",
 ]
 

@@ -18,6 +18,7 @@ fn setup_env() -> (tempfile::TempDir, FileChooserConfig) {
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
 
     let config = FileChooserConfig {
+        enabled: true,
         script: PathBuf::from("chooser.sh"),
         script_dirs: vec![cfg_dir],
         default_dir,

@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::error::CoreError;
 use crate::filechooser::ChooserMode;
 use crate::portal::sanitize_text;
+pub use crate::script::ScriptInvocation;
+use crate::script::{base_env, bool_env};
 
 /// Input context describing a single file chooser invocation.
 #[derive(Debug, Clone, Copy)]
@@ -31,17 +33,6 @@ pub struct ScriptContext<'a> {
     pub accept_label: Option<&'a str>,
     /// Whether debug logging is active.
     pub debug: bool,
-}
-
-/// Complete, shell-free process invocation for a user chooser script.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScriptInvocation {
-    /// Executable script path.
-    pub script: PathBuf,
-    /// Explicit CLI arguments passed directly via `execve` (never through a shell).
-    pub args: Vec<OsString>,
-    /// Environment variables passed to the script (`extra_env` plus `XDP_GIGAS_*`).
-    pub env: BTreeMap<String, OsString>,
 }
 
 impl ScriptInvocation {
@@ -99,10 +90,7 @@ impl ScriptInvocation {
 
         // Start from user-configured env vars, then apply contract variables so callers always see
         // accurate XDP_GIGAS_* values.
-        let mut env: BTreeMap<String, OsString> = extra_env
-            .iter()
-            .map(|(k, v)| (k.clone(), OsString::from(v)))
-            .collect();
+        let mut env = base_env(extra_env);
 
         env.insert("XDP_GIGAS_MODE".into(), OsString::from(ctx.mode.as_str()));
         env.insert("XDP_GIGAS_MULTIPLE".into(), bool_env(ctx.multiple));
@@ -127,10 +115,6 @@ impl ScriptInvocation {
 
         Ok(Self { script, args, env })
     }
-}
-
-fn bool_env(flag: bool) -> OsString {
-    OsString::from(if flag { "1" } else { "0" })
 }
 
 #[cfg(test)]

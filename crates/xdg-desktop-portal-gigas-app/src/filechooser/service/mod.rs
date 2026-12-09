@@ -26,6 +26,8 @@ pub const MAX_OUTPUT_FILE_BYTES: usize = 16 * 1024 * 1024;
 /// Runtime configuration for [`FileChooserService`] (plain values, no CLI or TOML types).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileChooserConfig {
+    /// Whether this portal interface is enabled at runtime.
+    pub enabled: bool,
     /// Configured script filename or path (not hardcoded to any file manager).
     pub script: PathBuf,
     /// Directories searched in priority order when `script` is a bare filename.

@@ -204,3 +204,25 @@ permission-restricted (`0600`) temporary output files for chooser scripts (avoid
 + rename writes for `last_dir` state persistence. **Alternatives**: Predictable paths in
 `/tmp` like `/tmp/termfilechooser-<uid>.portal` (vulnerable to collisions across concurrent
 requests and `/tmp` races). **Cost**: Already in the workspace lockfile.
+
+## 2026-12-09 Modular script-driven portal suite (7 new portals + runtime toggles)
+
+**Decision**: Add 7 new portals (`Screenshot` + `PickColor`, `AppChooser`, `Wallpaper`,
+`Notification`, `Access`, `Settings`, `Inhibit` + `Session`) bringing the backend to 8
+portals total, each gated behind its own Cargo feature (all 8 in `default`) AND a runtime
+`enabled = true | false` toggle in `config.toml`. Split `Screenshot` into two separate
+scripts (`screenshot.sh` and `colorpicker.sh`). Serve `Settings` statically from TOML
+(`[settings]` typed appearance keys + `[settings.namespaces.<ns>]`) with an optional
+`settings.sh` override script. Ship both generic templates in `examples/*.sh` and ready-to-use
+presets in `examples/presets/*.sh` (including both `awww` and `hyprpaper` wallpaper presets).
+**Why**: Allows `xdg-desktop-portal-gigas` to fully replace `xdg-desktop-portal-gtk` and
+compositor screenshot/colorpicker portals without hardcoding external tools, without adding
+new Rust dependencies, and without spawning subprocesses on high-frequency `Settings.Read`
+calls. Separate `screenshot.sh` and `colorpicker.sh` scripts let users swap colorpickers and
+screenshot tools independently. Runtime `enabled` toggles let users disable interfaces they
+route to another backend (e.g. `xdg-desktop-portal-hyprland`) without recompiling.
+**Alternatives**: One combined script per portal with a `--mode` switch for screenshot and
+colorpicker (couples unrelated tools), script-only `Settings` (spawns a process on every app
+startup `ReadAll`), or Cargo-feature-only toggling (requires recompilation to disable one
+interface). **Cost**: Zero new external crates; slightly larger feature matrix and
+configuration surface.

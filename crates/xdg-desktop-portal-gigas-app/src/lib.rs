@@ -3,17 +3,48 @@
 //! Coordinates domain rules with filesystem and process ports while staying independent of CLI
 //! parsing, TOML configuration, and D-Bus transport.
 
+#[cfg(feature = "access")]
+pub mod access;
+#[cfg(feature = "appchooser")]
+pub mod appchooser;
 pub mod cancel;
 pub mod error;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
+#[cfg(feature = "inhibit")]
+pub mod inhibit;
+#[cfg(feature = "notification")]
+pub mod notification;
+pub mod resolver;
+pub mod runner;
+#[cfg(feature = "screenshot")]
+pub mod screenshot;
+#[cfg(feature = "settings")]
+pub mod settings;
 #[cfg(test)]
 mod testing;
+#[cfg(feature = "wallpaper")]
+pub mod wallpaper;
 
+#[cfg(feature = "access")]
+pub use access::{AccessConfig, AccessResult, AccessService};
+#[cfg(feature = "appchooser")]
+pub use appchooser::{AppChooserConfig, AppChooserResult, AppChooserService};
 pub use cancel::CancelToken;
 pub use error::AppError;
 #[cfg(feature = "filechooser")]
-pub use filechooser::{
-    FileChooserConfig, FileChooserResult, FileChooserService, RunOutcome, ScriptRunner,
-    StdScriptRunner,
+pub use filechooser::{FileChooserConfig, FileChooserResult, FileChooserService};
+#[cfg(feature = "inhibit")]
+pub use inhibit::{InhibitConfig, InhibitService};
+#[cfg(feature = "notification")]
+pub use notification::{NotificationConfig, NotificationService};
+pub use resolver::resolve_script;
+pub use runner::{
+    MAX_CAPTURED_STDERR_BYTES, MAX_SCRIPT_OUTPUT_BYTES, RunOutcome, ScriptRunner, StdScriptRunner,
 };
+#[cfg(feature = "screenshot")]
+pub use screenshot::{PickColorResult, ScreenshotConfig, ScreenshotResult, ScreenshotService};
+#[cfg(feature = "settings")]
+pub use settings::{SettingsConfig, SettingsService};
+#[cfg(feature = "wallpaper")]
+pub use wallpaper::{WallpaperConfig, WallpaperResult, WallpaperService};

@@ -31,6 +31,11 @@ impl FileChooserInterface {
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.FileChooser")]
 impl FileChooserInterface {
+    #[zbus(property, name = "version")]
+    fn version(&self) -> u32 {
+        4
+    }
+
     async fn open_file(
         &self,
         #[zbus(connection)] conn: &Connection,

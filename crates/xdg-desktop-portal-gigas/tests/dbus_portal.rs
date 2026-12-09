@@ -541,7 +541,7 @@ printf '%s|%s\n' "$XDP_GIGAS_SET_ON" "$XDP_GIGAS_PATH" > '{log}'
                 &format!(
                     r#"#!/bin/sh
 set -eu
-printf '%s|%s|%s|%s\n' "$XDP_GIGAS_MODE" "$XDP_GIGAS_NOTIFICATION_ID" "${{XDP_GIGAS_PRIORITY:-}}" "${{XDP_GIGAS_TITLE:-}}" >> '{log}'
+printf '%s|%s|%s|%s|%s\n' "$XDP_GIGAS_MODE" "$XDP_GIGAS_NOTIFICATION_ID" "${{XDP_GIGAS_PRIORITY:-}}" "${{XDP_GIGAS_TITLE:-}}" "${{XDP_GIGAS_ICON:-}}" >> '{log}'
 "#,
                     log = notif_log.display(),
                 ),
@@ -717,7 +717,7 @@ gtk-theme = "Adwaita-dark"
                 .expect("SetWallpaperURI preview cancel");
             assert_eq!(code, 1);
 
-            // 4. Notification
+            // 4. Notification (v2 SupportedOptions + GLib GIcon (sv) decoding)
             let notif_proxy = Proxy::new(
                 &conn,
                 BUS_NAME,
@@ -726,10 +726,23 @@ gtk-theme = "Adwaita-dark"
             )
             .await
             .expect("notif proxy");
+            let supported_opts: HashMap<String, OwnedVariant> = notif_proxy
+                .get_property("SupportedOptions")
+                .await
+                .expect("Notification.SupportedOptions property");
+            assert!(supported_opts.is_empty());
+
             let mut n_map = HashMap::new();
             n_map.insert("title".to_string(), ov("Build Done"));
             n_map.insert("body".to_string(), ov("All checks passed"));
             n_map.insert("priority".to_string(), ov("urgent"));
+            n_map.insert(
+                "icon".to_string(),
+                ov((
+                    "themed".to_string(),
+                    ov(vec!["dialog-information".to_string()]),
+                )),
+            );
             notif_proxy
                 .call::<_, _, ()>("AddNotification", &("org.test.Notif", "n1", n_map))
                 .await
@@ -739,8 +752,8 @@ gtk-theme = "Adwaita-dark"
                 .await
                 .expect("RemoveNotification");
             let n_log = fs::read_to_string(&notif_log).expect("read notif log");
-            assert!(n_log.contains("add|n1|urgent|Build Done"));
-            assert!(n_log.contains("remove|n1||"));
+            assert!(n_log.contains("add|n1|urgent|Build Done|dialog-information"));
+            assert!(n_log.contains("remove|n1|||"));
 
             // 5. Access
             let access_proxy = Proxy::new(

@@ -16,7 +16,7 @@ termcmd="${TERMCMD:-alacritty}"
 title="${XDP_GIGAS_TITLE:-File Chooser}"
 
 if [ "${XDP_GIGAS_DIRECTORY:-0}" = "1" ]; then
-    exec "$termcmd" --title "$title" -e yazi --cwd-file="$out" "$path"
+    exec "$termcmd" --title "$title" -e yazi --cwd-file="$out" -- "$path"
 fi
 
-exec "$termcmd" --title "$title" -e yazi --chooser-file="$out" "$path"
+exec "$termcmd" --title "$title" -e yazi --chooser-file="$out" -- "$path"

@@ -49,6 +49,10 @@ All notable changes to this project will be documented in this file.
   the XDG spec (`u` instead of `(ua{sv})`), added the `StateChanged` signal, validated
   `inhibit.sh` upfront in `Inhibit`, and cancelled all active inhibit subprocesses on
   daemon shutdown (`SIGTERM`, `SIGINT`, or `NameLost`) so `--replace` / shutdown never hangs.
+- Added the `SupportedOptions` D-Bus property required by `Notification` v2, added GLib
+  serialized `GIcon` (`(sv)` themed/file) decoding for `AddNotification` icons, and added
+  `--` option separators before user-controlled arguments in `notification-notred.sh` and
+  `filechooser-yazi-alacritty.sh`.
 
 ## [0.1.0] - 2026-12-08
 

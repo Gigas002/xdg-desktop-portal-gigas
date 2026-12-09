@@ -38,7 +38,7 @@ case "$mode" in
             fi
         fi
 
-        fdn_id="$(notify-send "$@" "${XDP_GIGAS_TITLE:-$app_id}" "${XDP_GIGAS_BODY:-}")"
+        fdn_id="$(notify-send "$@" -- "${XDP_GIGAS_TITLE:-$app_id}" "${XDP_GIGAS_BODY:-}")"
         if [ -n "$fdn_id" ]; then
             printf '%s\n' "$fdn_id" > "$id_file"
         fi

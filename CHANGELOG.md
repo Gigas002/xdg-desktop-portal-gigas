@@ -43,6 +43,13 @@ All notable changes to this project will be documented in this file.
 - `--check-config` now validates scripts only for enabled portals and reports disabled
   portals cleanly.
 
+### Fixed
+
+- Fixed `org.freedesktop.impl.portal.Inhibit.CreateMonitor` D-Bus return signature to match
+  the XDG spec (`u` instead of `(ua{sv})`), added the `StateChanged` signal, validated
+  `inhibit.sh` upfront in `Inhibit`, and cancelled all active inhibit subprocesses on
+  daemon shutdown (`SIGTERM`, `SIGINT`, or `NameLost`) so `--replace` / shutdown never hangs.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

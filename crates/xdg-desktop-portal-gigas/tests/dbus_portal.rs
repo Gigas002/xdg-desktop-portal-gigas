@@ -866,7 +866,7 @@ gtk-theme = "Adwaita-dark"
                 OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/2/m1").unwrap();
             let sess = OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/session/2/s1")
                 .unwrap();
-            let (code, _): (u32, HashMap<String, OwnedVariant>) = inhibit_proxy
+            let code: u32 = inhibit_proxy
                 .call(
                     "CreateMonitor",
                     &(h_m1, sess.clone(), "org.test.Player", ""),
@@ -905,6 +905,84 @@ gtk-theme = "Adwaita-dark"
             assert!(
                 disabled_res.is_err(),
                 "filechooser has enabled = false so OpenFile must fail"
+            );
+        });
+    }
+
+    #[test]
+    fn dbus_replace_exits_cleanly_while_inhibit_is_active() {
+        // Regression: daemon shutdown/NameLost previously did not cancel active Inhibit
+        // subprocesses, causing Tokio's runtime drop to block waiting for `sleep` until timeout.
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+
+        rt.block_on(async {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+
+            let marker = home.path().join("inhibit_active");
+            write_exec(
+                &app_cfg.join("inhibit.sh"),
+                &format!(
+                    "#!/bin/sh\nset -eu\nprintf '%s' \"$$\" > '{m}.tmp'\nmv '{m}.tmp' '{m}'\nexec sleep 60\n",
+                    m = marker.display(),
+                ),
+            );
+
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+
+            let mut first = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+
+            let inhibit_proxy = Proxy::new(
+                &conn,
+                BUS_NAME,
+                OBJECT_PATH,
+                "org.freedesktop.impl.portal.Inhibit",
+            )
+            .await
+            .expect("inhibit proxy");
+            let handle =
+                OwnedObjectPath::try_from("/org/freedesktop/portal/desktop/request/7/i1").unwrap();
+            let opts: HashMap<String, OwnedVariant> = HashMap::new();
+            inhibit_proxy
+                .call::<_, _, ()>("Inhibit", &(handle, "org.test.Holder", "", 8u32, opts))
+                .await
+                .expect("Inhibit call");
+
+            while !marker.exists() {
+                tokio::task::yield_now().await;
+            }
+
+            // Replace the running daemon; the first instance must cancel its active inhibit
+            // subprocess and exit cleanly with code 0 without hanging on `sleep 60`.
+            let _second =
+                PortalGuard::spawn(home.path(), &bus.address, &["--no-config", "--replace"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+
+            let status = first.0.wait().expect("wait for replaced daemon");
+            assert!(
+                status.success(),
+                "replaced daemon with active inhibit should exit 0, got {status:?}"
+            );
+
+            // Verify the inhibitor subprocess itself was terminated (not orphaned).
+            let pid = fs::read_to_string(&marker).expect("read inhibit pid");
+            assert!(
+                !Path::new(&format!("/proc/{}", pid.trim())).exists(),
+                "inhibit subprocess pid {pid} should not remain alive after daemon exit"
             );
         });
     }

@@ -208,9 +208,15 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
     }
 
     #[cfg(feature = "inhibit")]
+    let active_inhibits = Arc::new(inhibit::ActiveInhibits::new());
+
+    #[cfg(feature = "inhibit")]
     if settings.inhibit.enabled {
         let service = Arc::new(InhibitService::new(settings.inhibit.clone(), script_runner));
-        builder = builder.serve_at(PORTAL_OBJECT_PATH, inhibit::InhibitInterface::new(service));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            inhibit::InhibitInterface::new(service, Arc::clone(&active_inhibits)),
+        );
     }
 
     let conn = builder
@@ -244,6 +250,9 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
             tracing::info!(bus_name = PORTAL_BUS_NAME, "lost D-Bus service name; exiting");
         }
     }
+
+    #[cfg(feature = "inhibit")]
+    active_inhibits.cancel_and_wait().await;
 
     drop(conn);
     Ok(())

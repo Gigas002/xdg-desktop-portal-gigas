@@ -588,6 +588,7 @@ script = "settings.sh"
 
 [settings.namespaces."org.gnome.desktop.interface"]
 gtk-theme = "Adwaita-dark"
+text-scaling-factor = 1.25
 "##,
             )
             .expect("write config.toml");
@@ -824,6 +825,15 @@ gtk-theme = "Adwaita-dark"
                 .expect("Read contrast");
             assert_eq!(u32::try_from(contrast_val).unwrap(), 1);
 
+            let accent_val: OwnedVariant = settings_proxy
+                .call("ReadOne", &("org.freedesktop.appearance", "accent-color"))
+                .await
+                .expect("ReadOne accent-color");
+            let (ar, ag, ab): (f64, f64, f64) = TryFrom::try_from(accent_val).unwrap();
+            assert!((ar - 0x89 as f64 / 255.0).abs() < 1e-6);
+            assert!((ag - 0xb4 as f64 / 255.0).abs() < 1e-6);
+            assert!((ab - 0xfa as f64 / 255.0).abs() < 1e-6);
+
             let all: HashMap<String, HashMap<String, OwnedVariant>> = settings_proxy
                 .call("ReadAll", &(vec!["org.gnome.desktop.*".to_string()],))
                 .await
@@ -835,6 +845,13 @@ gtk-theme = "Adwaita-dark"
             )
             .unwrap();
             assert_eq!(theme, "Adwaita-dark");
+            let scale = f64::try_from(
+                all["org.gnome.desktop.interface"]["text-scaling-factor"]
+                    .try_clone()
+                    .unwrap(),
+            )
+            .unwrap();
+            assert!((scale - 1.25).abs() < 1e-9);
 
             let missing: Result<OwnedVariant, _> = settings_proxy
                 .call("ReadOne", &("org.freedesktop.appearance", "nonexistent"))

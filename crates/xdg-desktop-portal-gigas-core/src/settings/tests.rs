@@ -40,6 +40,7 @@ fn parses_settings_script_output() {
 org.freedesktop.appearance\tcolor-scheme\tu32\t1\n\
 org.freedesktop.appearance\taccent-color\trgb\t#336699\n\
 org.gnome.desktop.interface\tgtk-theme\tstr\tSweet\n\
+org.gnome.desktop.interface\ttext-scaling-factor\tf64\t1.25\n\
 org.example\tenabled\tbool\ttrue\n";
 
     let parsed = parse_settings_script_output(raw).unwrap();
@@ -51,8 +52,13 @@ org.example\tenabled\tbool\ttrue\n";
         parsed["org.gnome.desktop.interface"]["gtk-theme"],
         SettingValue::Str("Sweet".into())
     );
+    assert_eq!(
+        parsed["org.gnome.desktop.interface"]["text-scaling-factor"],
+        SettingValue::F64(1.25)
+    );
     assert_eq!(parsed["org.example"]["enabled"], SettingValue::Bool(true));
 
     assert!(parse_settings_script_output("bad line").is_err());
     assert!(parse_settings_script_output("ns\tk\tbadtype\t1").is_err());
+    assert!(parse_settings_script_output("ns\tk\tf64\tNaN").is_err());
 }

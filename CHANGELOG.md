@@ -59,6 +59,8 @@ All notable changes to this project will be documented in this file.
 - Replaced predictable `screenshot-<pid>-<seq>.png` filenames in `ScreenshotService` with
   unique RAII `NamedTempFile` targets in `screenshot.save_dir` that are cleaned up
   automatically on cancel, failure, or custom-path output and kept only on success.
+- Added finite `f64` (`d`) setting value support in `[settings.namespaces.*]` and
+  `settings.sh` (e.g. `org.gnome.desktop.interface` `text-scaling-factor`).
 
 ## [0.1.0] - 2026-12-08
 

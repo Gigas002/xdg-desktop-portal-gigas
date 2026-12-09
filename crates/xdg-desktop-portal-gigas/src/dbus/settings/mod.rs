@@ -119,6 +119,7 @@ fn setting_value_to_variant(val: SettingValue) -> Result<OwnedVariant, SettingsP
     let variant = match val {
         SettingValue::U32(u) => Variant::from(u),
         SettingValue::I64(i) => Variant::from(i),
+        SettingValue::F64(f) => Variant::from(f),
         SettingValue::Bool(b) => Variant::from(b),
         SettingValue::Str(s) => Variant::from(s),
         SettingValue::Rgb(r, g, b) => Variant::from((r, g, b)),

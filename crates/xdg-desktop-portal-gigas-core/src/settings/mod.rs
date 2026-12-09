@@ -110,6 +110,8 @@ pub enum SettingValue {
     U32(u32),
     /// Signed 64-bit integer (`x`).
     I64(i64),
+    /// 64-bit IEEE floating-point number (`d`), e.g. `text-scaling-factor`.
+    F64(f64),
     /// Boolean (`b`).
     Bool(bool),
     /// UTF-8 string (`s`).
@@ -275,7 +277,7 @@ pub fn build_settings_invocation(
 }
 
 /// Parses tab-separated lines written by an optional `settings.sh` override script:
-/// `namespace<TAB>key<TAB>type<TAB>value` where `type` is `u32`, `i64`, `bool`, `str`, or `rgb`.
+/// `namespace<TAB>key<TAB>type<TAB>value` where `type` is `u32`, `i64`, `f64`, `bool`, `str`, or `rgb`.
 ///
 /// Blank lines and `#` comment lines are ignored.
 ///
@@ -303,48 +305,71 @@ pub fn parse_settings_script_output(
             });
         };
 
-        let parsed =
-            match ty.trim().to_ascii_lowercase().as_str() {
-                "u32" => SettingValue::U32(val.trim().parse().map_err(|_| {
-                    CoreError::InvalidOutputLine {
-                        line: line_no,
-                        reason: format!("invalid u32 value '{val}'"),
-                    }
-                })?),
-                "i64" => SettingValue::I64(val.trim().parse().map_err(|_| {
-                    CoreError::InvalidOutputLine {
-                        line: line_no,
-                        reason: format!("invalid i64 value '{val}'"),
-                    }
-                })?),
-                "bool" => SettingValue::Bool(match val.trim().to_ascii_lowercase().as_str() {
-                    "true" | "1" => true,
-                    "false" | "0" => false,
-                    _ => {
-                        return Err(CoreError::InvalidOutputLine {
+        let parsed = match ty.trim().to_ascii_lowercase().as_str() {
+            "u32" => {
+                SettingValue::U32(
+                    val.trim()
+                        .parse()
+                        .map_err(|_| CoreError::InvalidOutputLine {
                             line: line_no,
-                            reason: format!("invalid bool value '{val}'"),
-                        });
-                    }
-                }),
-                "str" | "string" => SettingValue::Str(sanitize_text(val)),
-                "rgb" => {
-                    let (r, g, b) =
-                        parse_accent_color(val).map_err(|e| CoreError::InvalidOutputLine {
+                            reason: format!("invalid u32 value '{val}'"),
+                        })?,
+                )
+            }
+            "i64" => {
+                SettingValue::I64(
+                    val.trim()
+                        .parse()
+                        .map_err(|_| CoreError::InvalidOutputLine {
                             line: line_no,
-                            reason: e.to_string(),
+                            reason: format!("invalid i64 value '{val}'"),
+                        })?,
+                )
+            }
+            "f64" | "double" => {
+                let parsed_f: f64 =
+                    val.trim()
+                        .parse()
+                        .map_err(|_| CoreError::InvalidOutputLine {
+                            line: line_no,
+                            reason: format!("invalid f64 value '{val}'"),
                         })?;
-                    SettingValue::Rgb(r, g, b)
-                }
-                other => {
+                if !parsed_f.is_finite() {
                     return Err(CoreError::InvalidOutputLine {
                         line: line_no,
-                        reason: format!(
-                            "unknown setting type '{other}' (expected u32, i64, bool, str, or rgb)"
-                        ),
+                        reason: format!("f64 value '{val}' must be finite"),
                     });
                 }
-            };
+                SettingValue::F64(parsed_f)
+            }
+            "bool" => SettingValue::Bool(match val.trim().to_ascii_lowercase().as_str() {
+                "true" | "1" => true,
+                "false" | "0" => false,
+                _ => {
+                    return Err(CoreError::InvalidOutputLine {
+                        line: line_no,
+                        reason: format!("invalid bool value '{val}'"),
+                    });
+                }
+            }),
+            "str" | "string" => SettingValue::Str(sanitize_text(val)),
+            "rgb" => {
+                let (r, g, b) =
+                    parse_accent_color(val).map_err(|e| CoreError::InvalidOutputLine {
+                        line: line_no,
+                        reason: e.to_string(),
+                    })?;
+                SettingValue::Rgb(r, g, b)
+            }
+            other => {
+                return Err(CoreError::InvalidOutputLine {
+                    line: line_no,
+                    reason: format!(
+                        "unknown setting type '{other}' (expected u32, i64, f64, bool, str, or rgb)"
+                    ),
+                });
+            }
+        };
 
         out.entry(sanitize_text(ns))
             .or_default()

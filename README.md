@@ -118,7 +118,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `settings.color_scheme` | `"default"` | `org.freedesktop.appearance` `color-scheme`: `default`, `dark`, `light` |
 | `settings.accent_color` | *(unset)* | Optional `#RRGGBB` hex for `org.freedesktop.appearance` `accent-color` |
 | `settings.contrast` | `"normal"` | `org.freedesktop.appearance` `contrast`: `normal`, `high` |
-| `settings.namespaces.<ns>` | `{}` | Additional custom setting namespaces (strings, booleans, integers) |
+| `settings.namespaces.<ns>` | `{}` | Additional custom setting namespaces (strings, booleans, integers, floats) |
 | `settings.script` | *(unset)* | Optional dynamic override script (`settings.sh`) |
 | `inhibit.script` | `"inhibit.sh"` | Script held open for `Inhibit` until `Request.Close` |
 
@@ -161,7 +161,7 @@ exported with `XDP_GIGAS_*` contract variables taking precedence.
   `deny`/empty (reject) to `$XDP_GIGAS_OUT`.
 - **Settings (`settings.sh`, optional)**: receives `XDP_GIGAS_MODE=settings`, `XDP_GIGAS_OUT`,
   `XDP_GIGAS_DEBUG`. Write tab-separated lines `<namespace>\t<key>\t<type>\t<value>` (`type`:
-  `u32`, `i64`, `bool`, `str`, `rgb`) to `$XDP_GIGAS_OUT`.
+  `u32`, `i64`, `f64`, `bool`, `str`, `rgb`) to `$XDP_GIGAS_OUT`.
 - **Inhibit (`inhibit.sh`)**: receives `XDP_GIGAS_MODE=inhibit`, `XDP_GIGAS_FLAGS` (CSV of
   `logout`, `user-switch`, `suspend`, `idle`), `XDP_GIGAS_FLAGS_BITS`, `XDP_GIGAS_REASON`,
   `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Stay running (prefer `exec`) until `Request.Close`

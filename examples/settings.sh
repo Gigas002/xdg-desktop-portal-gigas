@@ -13,7 +13,7 @@
 #
 # Output format (one setting per line, `#` comments and blank lines ignored):
 #   <namespace><TAB><key><TAB><type><TAB><value>
-#   Supported <type> values: u32, i64, bool, str, rgb (#RRGGBB)
+#   Supported <type> values: u32, i64, f64, bool, str, rgb (#RRGGBB)
 
 set -eu
 

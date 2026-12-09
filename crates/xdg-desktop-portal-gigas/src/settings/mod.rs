@@ -705,10 +705,20 @@ fn toml_to_setting_value(
                 Ok(SettingValue::I64(n))
             }
         }
+        toml::Value::Float(f) => {
+            if f.is_finite() {
+                Ok(SettingValue::F64(f))
+            } else {
+                Err(CliError::InvalidSetting {
+                    key: format!("settings.namespaces.{namespace}.{key}"),
+                    reason: "float setting value must be finite".into(),
+                })
+            }
+        }
         other => Err(CliError::InvalidSetting {
             key: format!("settings.namespaces.{namespace}.{key}"),
             reason: format!(
-                "unsupported TOML type '{}' (expected string, boolean, or integer)",
+                "unsupported TOML type '{}' (expected string, boolean, integer, or float)",
                 other.type_str()
             ),
         }),

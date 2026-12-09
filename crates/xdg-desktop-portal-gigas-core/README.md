@@ -1,7 +1,8 @@
 # xdg-desktop-portal-gigas-core
 
-Pure domain layer for `xdg-desktop-portal-gigas`: portal primitives, URI codecs, and
-`FileChooser` rules. Performs no IO, no D-Bus communication, and no config loading.
+Pure domain layer for `xdg-desktop-portal-gigas`: portal primitives, URI codecs, shared
+script invocation builders, and portal domain rules. Performs no IO, no D-Bus communication,
+and no config loading.
 
 May depend on: no workspace crate ([crates/README.md](../README.md)).
 
@@ -11,8 +12,12 @@ Modules:
   `sanitize_text` control-character stripping.
 - [`uri`](src/uri/mod.rs): RFC 3986 `file://` URI percent-encoding/decoding over raw Unix
   path bytes and D-Bus C-string byte array trimming.
-- [`filechooser`](src/filechooser/mod.rs) (`filechooser` feature): `StartDirMode`,
-  `ChooserMode`, request types, `ScriptInvocation` CLI-flag + `XDP_GIGAS_*` env builder,
-  output parser, start-dir precedence, and `SaveFile`/`SaveFiles` path safety rules.
+- [`script`](src/script/mod.rs): shared shell-free `ScriptInvocation` builder primitives.
+- Portal domain modules (each gated behind its own Cargo feature, all 8 in `default`):
+  [`filechooser`](src/filechooser/mod.rs), [`screenshot`](src/screenshot/mod.rs),
+  [`appchooser`](src/appchooser/mod.rs), [`wallpaper`](src/wallpaper/mod.rs),
+  [`notification`](src/notification/mod.rs), [`access`](src/access/mod.rs),
+  [`settings`](src/settings/mod.rs), and [`inhibit`](src/inhibit/mod.rs).
 
-Features: `filechooser` (enabled by default).
+Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
+`settings`, `inhibit` (all enabled in `default`).

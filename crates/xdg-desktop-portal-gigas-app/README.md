@@ -10,12 +10,23 @@ Modules:
 - [`error`](src/error/mod.rs): `AppError` use-case error enum.
 - [`cancel`](src/cancel/mod.rs): thread-safe `CancelToken` with immediate cancellation
   callbacks.
-- [`filechooser`](src/filechooser/mod.rs) (`filechooser` feature):
-  - `ScriptRunner` port and `StdScriptRunner` direct-exec implementation.
-  - `resolve_script`: locates and checks executable user scripts in configured directories.
-  - `StateStore`: atomic persistence of `last_dir` state.
-  - `HelpFileGuard`: `O_CREAT | O_EXCL` save placeholder file with RAII drop cleanup.
-  - `FileChooserService`: `open_file`, `save_file`, and `save_files` use cases.
+- [`runner`](src/runner/mod.rs): `ScriptRunner` port, `StdScriptRunner` direct-exec
+  implementation (with bounded stderr capture + sink draining), and `read_bounded_output`.
+- [`resolver`](src/resolver/mod.rs): `resolve_script` locating executable user scripts in
+  configured directories.
+- Portal use-case services (each gated behind its own Cargo feature, all 8 in `default`):
+  - [`filechooser`](src/filechooser/mod.rs): `FileChooserService`, atomic `StateStore`, and
+    RAII `HelpFileGuard`.
+  - [`screenshot`](src/screenshot/mod.rs): `ScreenshotService` (`screenshot` + `pick_color`,
+    unique RAII image temp files).
+  - [`appchooser`](src/appchooser/mod.rs): `AppChooserService`.
+  - [`wallpaper`](src/wallpaper/mod.rs): `WallpaperService`.
+  - [`notification`](src/notification/mod.rs): `NotificationService`.
+  - [`access`](src/access/mod.rs): `AccessService`.
+  - [`settings`](src/settings/mod.rs): `SettingsService` (static store + optional dynamic
+    override script).
+  - [`inhibit`](src/inhibit/mod.rs): `InhibitService`.
 
-Features: `filechooser` (enabled by default; forwards
-`xdg-desktop-portal-gigas-core/filechooser` and enables `tempfile` and `tracing`).
+Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
+`settings`, `inhibit` (all enabled in `default`, forwarding matching features to
+`xdg-desktop-portal-gigas-core`).

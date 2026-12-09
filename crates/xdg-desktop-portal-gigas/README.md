@@ -12,10 +12,12 @@ restricted frontend/runtime libraries `clap`, `dirs`, `tokio`, `toml`,
 ```sh
 xdg-desktop-portal-gigas                 # run D-Bus portal daemon
 xdg-desktop-portal-gigas --print-config  # inspect resolved TOML + CLI settings
-xdg-desktop-portal-gigas --check-config  # validate config and chooser script
+xdg-desktop-portal-gigas --check-config  # validate config and enabled portal scripts
 ```
 
 Exit codes: `0` success or clean shutdown, `1` runtime/D-Bus/script error, `2` bad CLI
 usage or invalid/missing TOML config.
 
-Features: `filechooser` (enabled by default; forwards `filechooser` to `-app` and `-core`).
+Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
+`settings`, `inhibit` (all enabled in `default`; each forwards to `-app` and `-core` and also
+supports runtime `enabled = true | false` in `config.toml`).

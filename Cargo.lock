@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "xdg-desktop-portal-gigas"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "dirs",
@@ -831,7 +831,7 @@ dependencies = [
 
 [[package]]
 name = "xdg-desktop-portal-gigas-app"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -841,7 +841,7 @@ dependencies = [
 
 [[package]]
 name = "xdg-desktop-portal-gigas-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "thiserror",
 ]

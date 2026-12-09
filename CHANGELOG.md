@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Added
 
 - Seven new modular, Cargo-feature-gated XDG desktop portal backends (all 8 enabled in

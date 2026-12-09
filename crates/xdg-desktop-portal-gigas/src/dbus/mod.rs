@@ -1,19 +1,81 @@
 //! D-Bus portal server registration, lifecycle, and signal handling (`zbus` + `tokio`).
 
+#[cfg(feature = "access")]
+pub mod access;
+#[cfg(feature = "appchooser")]
+pub mod appchooser;
+#[cfg(any(
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "inhibit",
+))]
+pub mod extract;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
-#[cfg(feature = "filechooser")]
+#[cfg(feature = "inhibit")]
+pub mod inhibit;
+#[cfg(feature = "notification")]
+pub mod notification;
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "access",
+    feature = "inhibit",
+))]
 pub mod request;
-#[cfg(feature = "filechooser")]
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
 pub mod runner;
+#[cfg(feature = "screenshot")]
+pub mod screenshot;
+#[cfg(feature = "settings")]
+pub mod settings;
+#[cfg(feature = "wallpaper")]
+pub mod wallpaper;
 
 use std::future::poll_fn;
 use std::pin::Pin;
-#[cfg(feature = "filechooser")]
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
 use std::sync::Arc;
 
+#[cfg(feature = "access")]
+use xdg_desktop_portal_gigas_app::AccessService;
+#[cfg(feature = "appchooser")]
+use xdg_desktop_portal_gigas_app::AppChooserService;
 #[cfg(feature = "filechooser")]
 use xdg_desktop_portal_gigas_app::FileChooserService;
+#[cfg(feature = "inhibit")]
+use xdg_desktop_portal_gigas_app::InhibitService;
+#[cfg(feature = "notification")]
+use xdg_desktop_portal_gigas_app::NotificationService;
+#[cfg(feature = "screenshot")]
+use xdg_desktop_portal_gigas_app::ScreenshotService;
+#[cfg(feature = "settings")]
+use xdg_desktop_portal_gigas_app::SettingsService;
+#[cfg(feature = "wallpaper")]
+use xdg_desktop_portal_gigas_app::WallpaperService;
 use zbus::connection::Builder;
 use zbus::export::futures_core::Stream;
 use zbus::fdo::DBusProxy;
@@ -52,15 +114,103 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         .allow_name_replacements(true)
         .replace_existing_names(settings.replace);
 
+    #[cfg(any(
+        feature = "filechooser",
+        feature = "screenshot",
+        feature = "appchooser",
+        feature = "wallpaper",
+        feature = "notification",
+        feature = "access",
+        feature = "settings",
+        feature = "inhibit",
+    ))]
+    let script_runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
+
     #[cfg(feature = "filechooser")]
-    {
-        let runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
+    if settings.filechooser.enabled {
         let service = Arc::new(FileChooserService::new(
             settings.filechooser.clone(),
-            runner,
+            script_runner.clone(),
         ));
-        let iface = filechooser::FileChooserInterface::new(service);
-        builder = builder.serve_at(PORTAL_OBJECT_PATH, iface);
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            filechooser::FileChooserInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "screenshot")]
+    if settings.screenshot.enabled {
+        let service = Arc::new(ScreenshotService::new(
+            settings.screenshot.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            screenshot::ScreenshotInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "appchooser")]
+    if settings.appchooser.enabled {
+        let service = Arc::new(AppChooserService::new(
+            settings.appchooser.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            appchooser::AppChooserInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "wallpaper")]
+    if settings.wallpaper.enabled {
+        let service = Arc::new(WallpaperService::new(
+            settings.wallpaper.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            wallpaper::WallpaperInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "notification")]
+    if settings.notification.enabled {
+        let service = Arc::new(NotificationService::new(
+            settings.notification.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            notification::NotificationInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "access")]
+    if settings.access.enabled {
+        let service = Arc::new(AccessService::new(
+            settings.access.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, access::AccessInterface::new(service));
+    }
+
+    #[cfg(feature = "settings")]
+    if settings.settings_portal.enabled {
+        let service = Arc::new(SettingsService::new(
+            settings.settings_portal.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            settings::SettingsInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "inhibit")]
+    if settings.inhibit.enabled {
+        let service = Arc::new(InhibitService::new(settings.inhibit.clone(), script_runner));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, inhibit::InhibitInterface::new(service));
     }
 
     let conn = builder
@@ -82,6 +232,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         bus_name = PORTAL_BUS_NAME,
         object_path = PORTAL_OBJECT_PATH,
         replace = settings.replace,
+        interfaces = ?settings.enabled_interfaces(),
         "xdg-desktop-portal-gigas is ready"
     );
 

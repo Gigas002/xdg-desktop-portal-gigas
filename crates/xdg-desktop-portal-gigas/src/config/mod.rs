@@ -10,19 +10,35 @@ use serde::Deserialize;
 use crate::error::CliError;
 
 /// Raw TOML configuration file (every field optional; precedence is applied in `settings/`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileConfig {
     /// Optional daemon log level (`error`, `warn`, `info`, `debug`, `trace`).
     pub log_level: Option<String>,
     /// Optional `[filechooser]` section.
     pub filechooser: Option<FileChooserFileConfig>,
+    /// Optional `[screenshot]` section.
+    pub screenshot: Option<ScreenshotFileConfig>,
+    /// Optional `[appchooser]` section.
+    pub appchooser: Option<AppChooserFileConfig>,
+    /// Optional `[wallpaper]` section.
+    pub wallpaper: Option<WallpaperFileConfig>,
+    /// Optional `[notification]` section.
+    pub notification: Option<NotificationFileConfig>,
+    /// Optional `[access]` section.
+    pub access: Option<AccessFileConfig>,
+    /// Optional `[settings]` section.
+    pub settings: Option<SettingsFileConfig>,
+    /// Optional `[inhibit]` section.
+    pub inhibit: Option<InhibitFileConfig>,
 }
 
 /// Raw `[filechooser]` TOML section.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileChooserFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
     /// Script name or path.
     pub script: Option<String>,
     /// Fallback starting directory (`~` supported).
@@ -34,6 +50,102 @@ pub struct FileChooserFileConfig {
     /// Whether to create a temporary save placeholder file with instructions.
     pub create_help_file: Option<bool>,
     /// Extra environment variables passed to the chooser script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[screenshot]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenshotFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path for `Screenshot` (default `"screenshot.sh"`).
+    pub script: Option<String>,
+    /// Script name or path for `PickColor` (default `"colorpicker.sh"`).
+    pub colorpicker_script: Option<String>,
+    /// Directory where suggested output screenshot files are written (`~` supported).
+    pub save_dir: Option<String>,
+    /// Extra environment variables passed to screenshot and colorpicker scripts.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[appchooser]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppChooserFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"appchooser.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[wallpaper]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WallpaperFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"wallpaper.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[notification]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"notification.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[access]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AccessFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"access.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[settings]` TOML section (`org.freedesktop.impl.portal.Settings`).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingsFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Appearance color-scheme preference (`default`, `dark`, or `light`).
+    pub color_scheme: Option<String>,
+    /// Optional hex accent color (`#RRGGBB`).
+    pub accent_color: Option<String>,
+    /// Appearance contrast preference (`normal` or `high`).
+    pub contrast: Option<String>,
+    /// Optional dynamic override script (`settings.sh`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the optional override script.
+    pub env: Option<BTreeMap<String, String>>,
+    /// Additional custom setting namespaces (e.g. `org.gnome.desktop.interface`).
+    pub namespaces: Option<BTreeMap<String, BTreeMap<String, toml::Value>>>,
+}
+
+/// Raw `[inhibit]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InhibitFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"inhibit.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
     pub env: Option<BTreeMap<String, String>>,
 }
 

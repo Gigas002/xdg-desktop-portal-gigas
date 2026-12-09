@@ -11,15 +11,46 @@ fn portal_response_codes_match_xdg_spec() {
 #[test]
 fn enabled_capabilities_reflect_cargo_features() {
     let caps = PortalCapability::enabled();
-    if cfg!(feature = "filechooser") {
-        assert_eq!(caps.len(), 1);
-        assert_eq!(
-            caps[0].interface_name(),
-            "org.freedesktop.impl.portal.FileChooser"
-        );
-    } else {
-        assert!(caps.is_empty());
-    }
+    let expected = [
+        (
+            cfg!(feature = "filechooser"),
+            "org.freedesktop.impl.portal.FileChooser",
+        ),
+        (
+            cfg!(feature = "screenshot"),
+            "org.freedesktop.impl.portal.Screenshot",
+        ),
+        (
+            cfg!(feature = "appchooser"),
+            "org.freedesktop.impl.portal.AppChooser",
+        ),
+        (
+            cfg!(feature = "wallpaper"),
+            "org.freedesktop.impl.portal.Wallpaper",
+        ),
+        (
+            cfg!(feature = "notification"),
+            "org.freedesktop.impl.portal.Notification",
+        ),
+        (
+            cfg!(feature = "access"),
+            "org.freedesktop.impl.portal.Access",
+        ),
+        (
+            cfg!(feature = "settings"),
+            "org.freedesktop.impl.portal.Settings",
+        ),
+        (
+            cfg!(feature = "inhibit"),
+            "org.freedesktop.impl.portal.Inhibit",
+        ),
+    ];
+    let expected_names: Vec<&str> = expected
+        .into_iter()
+        .filter_map(|(on, name)| on.then_some(name))
+        .collect();
+    let actual_names: Vec<&str> = caps.iter().map(|c| c.interface_name()).collect();
+    assert_eq!(actual_names, expected_names);
 }
 
 #[test]

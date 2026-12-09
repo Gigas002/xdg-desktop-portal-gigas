@@ -24,10 +24,47 @@ zbus.workspace = true
 tempfile.workspace = true
 
 [features]
-default = ["filechooser"]
+default = [
+    "filechooser",
+    "screenshot",
+    "appchooser",
+    "wallpaper",
+    "notification",
+    "access",
+    "settings",
+    "inhibit",
+]
 filechooser = [
     "xdg-desktop-portal-gigas-app/filechooser",
     "xdg-desktop-portal-gigas-core/filechooser",
+]
+screenshot = [
+    "xdg-desktop-portal-gigas-app/screenshot",
+    "xdg-desktop-portal-gigas-core/screenshot",
+]
+appchooser = [
+    "xdg-desktop-portal-gigas-app/appchooser",
+    "xdg-desktop-portal-gigas-core/appchooser",
+]
+wallpaper = [
+    "xdg-desktop-portal-gigas-app/wallpaper",
+    "xdg-desktop-portal-gigas-core/wallpaper",
+]
+notification = [
+    "xdg-desktop-portal-gigas-app/notification",
+    "xdg-desktop-portal-gigas-core/notification",
+]
+access = [
+    "xdg-desktop-portal-gigas-app/access",
+    "xdg-desktop-portal-gigas-core/access",
+]
+settings = [
+    "xdg-desktop-portal-gigas-app/settings",
+    "xdg-desktop-portal-gigas-core/settings",
+]
+inhibit = [
+    "xdg-desktop-portal-gigas-app/inhibit",
+    "xdg-desktop-portal-gigas-core/inhibit",
 ]
 
 [lints]

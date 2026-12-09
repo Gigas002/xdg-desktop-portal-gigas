@@ -1,5 +1,30 @@
 //! Hand-written test fakes for `xdg-desktop-portal-gigas-app` ports (ARCHITECTURE.md §7.7).
 
+#[cfg(any(
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
+pub fn make_executable_script(
+    dir: &std::path::Path,
+    name: &str,
+    content: &str,
+) -> std::path::PathBuf {
+    let path = dir.join(name);
+    std::fs::write(&path, content).expect("write test script");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod test script");
+    }
+    path
+}
+
 #[cfg(feature = "filechooser")]
 use std::fs;
 #[cfg(feature = "filechooser")]

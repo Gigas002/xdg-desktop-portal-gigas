@@ -20,6 +20,7 @@ fn sample_settings(root: &std::path::Path, action: Action) -> Settings {
     let paths = SystemPaths {
         config_dir: root.join("config"),
         state_dir: root.join("state"),
+        cache_dir: root.join("cache"),
         home_dir: root.join("home"),
     };
     let mut settings = Settings::default_with_paths(&paths);
@@ -60,7 +61,36 @@ fn check_config_validates_configured_script() {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().expect("tempdir");
-    let settings = sample_settings(dir.path(), Action::CheckConfig);
+    let mut settings = sample_settings(dir.path(), Action::CheckConfig);
+    // Isolate filechooser check from other enabled portals.
+    #[cfg(feature = "screenshot")]
+    {
+        settings.screenshot.enabled = false;
+    }
+    #[cfg(feature = "appchooser")]
+    {
+        settings.appchooser.enabled = false;
+    }
+    #[cfg(feature = "wallpaper")]
+    {
+        settings.wallpaper.enabled = false;
+    }
+    #[cfg(feature = "notification")]
+    {
+        settings.notification.enabled = false;
+    }
+    #[cfg(feature = "access")]
+    {
+        settings.access.enabled = false;
+    }
+    #[cfg(feature = "settings")]
+    {
+        settings.settings_portal.enabled = false;
+    }
+    #[cfg(feature = "inhibit")]
+    {
+        settings.inhibit.enabled = false;
+    }
     let mut buf = Vec::new();
     // Missing script fails.
     assert!(matches!(run(&settings, &mut buf), Err(CliError::App(_))));

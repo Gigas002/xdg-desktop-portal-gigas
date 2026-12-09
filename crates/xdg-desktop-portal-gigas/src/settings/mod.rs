@@ -2,29 +2,93 @@
 //!
 //! No code below this module sees `Cli`, `FileConfig`, or config paths.
 
-#[cfg(feature = "filechooser")]
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
 use std::collections::BTreeMap;
 use std::fmt;
-#[cfg(feature = "filechooser")]
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+#[cfg(feature = "access")]
+use xdg_desktop_portal_gigas_app::AccessConfig;
+#[cfg(feature = "appchooser")]
+use xdg_desktop_portal_gigas_app::AppChooserConfig;
 #[cfg(feature = "filechooser")]
 use xdg_desktop_portal_gigas_app::FileChooserConfig;
+#[cfg(feature = "inhibit")]
+use xdg_desktop_portal_gigas_app::InhibitConfig;
+#[cfg(feature = "notification")]
+use xdg_desktop_portal_gigas_app::NotificationConfig;
+#[cfg(feature = "screenshot")]
+use xdg_desktop_portal_gigas_app::ScreenshotConfig;
+#[cfg(feature = "settings")]
+use xdg_desktop_portal_gigas_app::SettingsConfig;
+#[cfg(feature = "wallpaper")]
+use xdg_desktop_portal_gigas_app::WallpaperConfig;
 #[cfg(feature = "filechooser")]
 use xdg_desktop_portal_gigas_core::filechooser::StartDirMode;
+#[cfg(feature = "settings")]
+use xdg_desktop_portal_gigas_core::settings::{
+    ColorScheme, Contrast, SettingValue, SettingsStore, parse_accent_color,
+};
 
 use crate::cli::{Cli, LogLevelArg};
 use crate::config::FileConfig;
 use crate::error::CliError;
 
-/// Application name used for XDG config and state subdirectories.
+/// Application name used for XDG config, cache, and state subdirectories.
 pub const APP_DIR_NAME: &str = "xdg-desktop-portal-gigas";
 
-/// Default chooser script filename searched in the user's config directories.
+/// Default file chooser script filename.
 #[cfg(feature = "filechooser")]
 pub const DEFAULT_SCRIPT_NAME: &str = "chooser.sh";
+
+/// Default screenshot capture script filename.
+#[cfg(feature = "screenshot")]
+pub const DEFAULT_SCREENSHOT_SCRIPT_NAME: &str = "screenshot.sh";
+
+/// Default color picker script filename.
+#[cfg(feature = "screenshot")]
+pub const DEFAULT_COLORPICKER_SCRIPT_NAME: &str = "colorpicker.sh";
+
+/// Default application chooser script filename.
+#[cfg(feature = "appchooser")]
+pub const DEFAULT_APPCHOOSER_SCRIPT_NAME: &str = "appchooser.sh";
+
+/// Default wallpaper script filename.
+#[cfg(feature = "wallpaper")]
+pub const DEFAULT_WALLPAPER_SCRIPT_NAME: &str = "wallpaper.sh";
+
+/// Default notification script filename.
+#[cfg(feature = "notification")]
+pub const DEFAULT_NOTIFICATION_SCRIPT_NAME: &str = "notification.sh";
+
+/// Default access dialog script filename.
+#[cfg(feature = "access")]
+pub const DEFAULT_ACCESS_SCRIPT_NAME: &str = "access.sh";
+
+/// Default inhibit script filename.
+#[cfg(feature = "inhibit")]
+pub const DEFAULT_INHIBIT_SCRIPT_NAME: &str = "inhibit.sh";
 
 /// Resolved daemon log verbosity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,7 +120,16 @@ impl LogLevel {
     }
 
     /// Returns `true` for `Debug` and `Trace`.
-    #[cfg(feature = "filechooser")]
+    #[cfg(any(
+        feature = "filechooser",
+        feature = "screenshot",
+        feature = "appchooser",
+        feature = "wallpaper",
+        feature = "notification",
+        feature = "access",
+        feature = "settings",
+        feature = "inhibit",
+    ))]
     #[must_use]
     pub const fn is_debug_or_more(self) -> bool {
         matches!(self, Self::Debug | Self::Trace)
@@ -108,6 +181,8 @@ pub struct SystemPaths {
     pub config_dir: PathBuf,
     /// Base XDG state directory (e.g. `~/.local/state`).
     pub state_dir: PathBuf,
+    /// Base XDG cache directory (e.g. `~/.cache`).
+    pub cache_dir: PathBuf,
     /// User's home directory (fallback `/tmp`).
     pub home_dir: PathBuf,
 }
@@ -119,9 +194,11 @@ impl SystemPaths {
         let home_dir = dirs::home_dir().unwrap_or_else(std::env::temp_dir);
         let config_dir = dirs::config_dir().unwrap_or_else(|| home_dir.join(".config"));
         let state_dir = dirs::state_dir().unwrap_or_else(|| home_dir.join(".local/state"));
+        let cache_dir = dirs::cache_dir().unwrap_or_else(|| home_dir.join(".cache"));
         Self {
             config_dir,
             state_dir,
+            cache_dir,
             home_dir,
         }
     }
@@ -144,6 +221,13 @@ impl SystemPaths {
     pub fn app_state_dir(&self) -> PathBuf {
         self.state_dir.join(APP_DIR_NAME)
     }
+
+    /// Application-specific cache directory (`<cache_dir>/xdg-desktop-portal-gigas`).
+    #[cfg(feature = "screenshot")]
+    #[must_use]
+    pub fn app_cache_dir(&self) -> PathBuf {
+        self.cache_dir.join(APP_DIR_NAME)
+    }
 }
 
 /// Action selected on the command line.
@@ -159,7 +243,7 @@ pub enum Action {
 }
 
 /// Fully resolved runtime settings consumed by `logger/`, `app/`, and `dbus/`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     /// Active log level.
     pub log_level: LogLevel,
@@ -169,17 +253,59 @@ pub struct Settings {
     pub bus_address: Option<String>,
     /// Selected command action.
     pub action: Action,
-    /// Resolved FileChooser configuration (present when the `filechooser` feature is enabled).
+    /// Resolved FileChooser configuration.
     #[cfg(feature = "filechooser")]
     pub filechooser: FileChooserConfig,
+    /// Resolved Screenshot & PickColor configuration.
+    #[cfg(feature = "screenshot")]
+    pub screenshot: ScreenshotConfig,
+    /// Resolved AppChooser configuration.
+    #[cfg(feature = "appchooser")]
+    pub appchooser: AppChooserConfig,
+    /// Resolved Wallpaper configuration.
+    #[cfg(feature = "wallpaper")]
+    pub wallpaper: WallpaperConfig,
+    /// Resolved Notification configuration.
+    #[cfg(feature = "notification")]
+    pub notification: NotificationConfig,
+    /// Resolved Access dialog configuration.
+    #[cfg(feature = "access")]
+    pub access: AccessConfig,
+    /// Resolved Settings portal configuration.
+    #[cfg(feature = "settings")]
+    pub settings_portal: SettingsConfig,
+    /// Resolved Inhibit portal configuration.
+    #[cfg(feature = "inhibit")]
+    pub inhibit: InhibitConfig,
 }
 
 impl Settings {
     /// Constructs built-in default settings anchored to `paths`.
     #[must_use]
     pub fn default_with_paths(paths: &SystemPaths) -> Self {
-        #[cfg(not(feature = "filechooser"))]
+        #[cfg(not(any(
+            feature = "filechooser",
+            feature = "screenshot",
+            feature = "appchooser",
+            feature = "wallpaper",
+            feature = "notification",
+            feature = "access",
+            feature = "settings",
+            feature = "inhibit",
+        )))]
         let _ = paths;
+
+        #[cfg(any(
+            feature = "filechooser",
+            feature = "screenshot",
+            feature = "appchooser",
+            feature = "wallpaper",
+            feature = "notification",
+            feature = "access",
+            feature = "settings",
+            feature = "inhibit",
+        ))]
+        let script_dirs = default_script_dirs(paths);
 
         Self {
             log_level: LogLevel::default(),
@@ -188,8 +314,9 @@ impl Settings {
             action: Action::RunDaemon,
             #[cfg(feature = "filechooser")]
             filechooser: FileChooserConfig {
+                enabled: true,
                 script: PathBuf::from(DEFAULT_SCRIPT_NAME),
-                script_dirs: default_script_dirs(paths),
+                script_dirs: script_dirs.clone(),
                 default_dir: paths.home_dir.clone(),
                 state_dir: paths.app_state_dir(),
                 open_mode: StartDirMode::Suggested,
@@ -198,7 +325,111 @@ impl Settings {
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
+            #[cfg(feature = "screenshot")]
+            screenshot: ScreenshotConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_SCREENSHOT_SCRIPT_NAME),
+                colorpicker_script: PathBuf::from(DEFAULT_COLORPICKER_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                save_dir: paths.app_cache_dir().join("screenshots"),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "appchooser")]
+            appchooser: AppChooserConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_APPCHOOSER_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "wallpaper")]
+            wallpaper: WallpaperConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_WALLPAPER_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "notification")]
+            notification: NotificationConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_NOTIFICATION_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "access")]
+            access: AccessConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_ACCESS_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "settings")]
+            settings_portal: SettingsConfig {
+                enabled: true,
+                store: SettingsStore::from_appearance(
+                    ColorScheme::Default,
+                    None,
+                    Contrast::Normal,
+                    BTreeMap::new(),
+                ),
+                script: None,
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "inhibit")]
+            inhibit: InhibitConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_INHIBIT_SCRIPT_NAME),
+                script_dirs,
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
         }
+    }
+
+    /// Returns the list of D-Bus interface names that are both compiled and enabled at runtime.
+    #[must_use]
+    pub fn enabled_interfaces(&self) -> Vec<&'static str> {
+        #[allow(unused_mut)]
+        let mut out = Vec::new();
+        #[cfg(feature = "filechooser")]
+        if self.filechooser.enabled {
+            out.push("org.freedesktop.impl.portal.FileChooser");
+        }
+        #[cfg(feature = "screenshot")]
+        if self.screenshot.enabled {
+            out.push("org.freedesktop.impl.portal.Screenshot");
+        }
+        #[cfg(feature = "appchooser")]
+        if self.appchooser.enabled {
+            out.push("org.freedesktop.impl.portal.AppChooser");
+        }
+        #[cfg(feature = "wallpaper")]
+        if self.wallpaper.enabled {
+            out.push("org.freedesktop.impl.portal.Wallpaper");
+        }
+        #[cfg(feature = "notification")]
+        if self.notification.enabled {
+            out.push("org.freedesktop.impl.portal.Notification");
+        }
+        #[cfg(feature = "access")]
+        if self.access.enabled {
+            out.push("org.freedesktop.impl.portal.Access");
+        }
+        #[cfg(feature = "settings")]
+        if self.settings_portal.enabled {
+            out.push("org.freedesktop.impl.portal.Settings");
+        }
+        #[cfg(feature = "inhibit")]
+        if self.inhibit.enabled {
+            out.push("org.freedesktop.impl.portal.Inhibit");
+        }
+        out
     }
 }
 
@@ -221,6 +452,9 @@ pub fn resolve(
 
         #[cfg(feature = "filechooser")]
         if let Some(fc) = cfg.filechooser {
+            if let Some(enabled) = fc.enabled {
+                settings.filechooser.enabled = enabled;
+            }
             if let Some(script) = fc.script {
                 settings.filechooser.script = expand_tilde(&script, &paths.home_dir);
             }
@@ -252,6 +486,145 @@ pub fn resolve(
                 settings.filechooser.extra_env = env;
             }
         }
+
+        #[cfg(feature = "screenshot")]
+        if let Some(sc) = cfg.screenshot {
+            if let Some(enabled) = sc.enabled {
+                settings.screenshot.enabled = enabled;
+            }
+            if let Some(script) = sc.script {
+                settings.screenshot.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(picker) = sc.colorpicker_script {
+                settings.screenshot.colorpicker_script = expand_tilde(&picker, &paths.home_dir);
+            }
+            if let Some(save_dir) = sc.save_dir {
+                settings.screenshot.save_dir = expand_tilde(&save_dir, &paths.home_dir);
+            }
+            if let Some(env) = sc.env {
+                settings.screenshot.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "appchooser")]
+        if let Some(ac) = cfg.appchooser {
+            if let Some(enabled) = ac.enabled {
+                settings.appchooser.enabled = enabled;
+            }
+            if let Some(script) = ac.script {
+                settings.appchooser.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = ac.env {
+                settings.appchooser.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "wallpaper")]
+        if let Some(wp) = cfg.wallpaper {
+            if let Some(enabled) = wp.enabled {
+                settings.wallpaper.enabled = enabled;
+            }
+            if let Some(script) = wp.script {
+                settings.wallpaper.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = wp.env {
+                settings.wallpaper.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "notification")]
+        if let Some(nt) = cfg.notification {
+            if let Some(enabled) = nt.enabled {
+                settings.notification.enabled = enabled;
+            }
+            if let Some(script) = nt.script {
+                settings.notification.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = nt.env {
+                settings.notification.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "access")]
+        if let Some(ax) = cfg.access {
+            if let Some(enabled) = ax.enabled {
+                settings.access.enabled = enabled;
+            }
+            if let Some(script) = ax.script {
+                settings.access.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = ax.env {
+                settings.access.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "settings")]
+        if let Some(st) = cfg.settings {
+            if let Some(enabled) = st.enabled {
+                settings.settings_portal.enabled = enabled;
+            }
+            let color_scheme = match st.color_scheme {
+                Some(raw) => raw.parse().map_err(|err| CliError::InvalidSetting {
+                    key: "settings.color_scheme".into(),
+                    reason: format!("{err}"),
+                })?,
+                None => ColorScheme::Default,
+            };
+            let accent_color = match st.accent_color {
+                Some(raw) if !raw.trim().is_empty() => Some(parse_accent_color(&raw).map_err(
+                    |err| CliError::InvalidSetting {
+                        key: "settings.accent_color".into(),
+                        reason: format!("{err}"),
+                    },
+                )?),
+                _ => None,
+            };
+            let contrast = match st.contrast {
+                Some(raw) => raw.parse().map_err(|err| CliError::InvalidSetting {
+                    key: "settings.contrast".into(),
+                    reason: format!("{err}"),
+                })?,
+                None => Contrast::Normal,
+            };
+            let mut extra_namespaces = BTreeMap::new();
+            if let Some(ns_map) = st.namespaces {
+                for (ns, kv) in ns_map {
+                    let mut parsed_kv = BTreeMap::new();
+                    for (k, v) in kv {
+                        let sv = toml_to_setting_value(&ns, &k, v)?;
+                        parsed_kv.insert(k, sv);
+                    }
+                    extra_namespaces.insert(ns, parsed_kv);
+                }
+            }
+            settings.settings_portal.store = SettingsStore::from_appearance(
+                color_scheme,
+                accent_color,
+                contrast,
+                extra_namespaces,
+            );
+            if let Some(script) = st.script
+                && !script.trim().is_empty()
+            {
+                settings.settings_portal.script = Some(expand_tilde(&script, &paths.home_dir));
+            }
+            if let Some(env) = st.env {
+                settings.settings_portal.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "inhibit")]
+        if let Some(inhibit_cfg) = cfg.inhibit {
+            if let Some(enabled) = inhibit_cfg.enabled {
+                settings.inhibit.enabled = enabled;
+            }
+            if let Some(script) = inhibit_cfg.script {
+                settings.inhibit.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = inhibit_cfg.env {
+                settings.inhibit.extra_env = env;
+            }
+        }
     }
 
     // CLI overrides config file.
@@ -268,22 +641,106 @@ pub fn resolve(
         Action::RunDaemon
     };
 
+    #[cfg(any(
+        feature = "filechooser",
+        feature = "screenshot",
+        feature = "appchooser",
+        feature = "wallpaper",
+        feature = "notification",
+        feature = "access",
+        feature = "settings",
+        feature = "inhibit",
+    ))]
+    let is_debug = settings.log_level.is_debug_or_more();
+
     #[cfg(feature = "filechooser")]
     {
-        settings.filechooser.debug = settings.log_level.is_debug_or_more();
+        settings.filechooser.debug = is_debug;
+    }
+    #[cfg(feature = "screenshot")]
+    {
+        settings.screenshot.debug = is_debug;
+    }
+    #[cfg(feature = "appchooser")]
+    {
+        settings.appchooser.debug = is_debug;
+    }
+    #[cfg(feature = "wallpaper")]
+    {
+        settings.wallpaper.debug = is_debug;
+    }
+    #[cfg(feature = "notification")]
+    {
+        settings.notification.debug = is_debug;
+    }
+    #[cfg(feature = "access")]
+    {
+        settings.access.debug = is_debug;
+    }
+    #[cfg(feature = "settings")]
+    {
+        settings.settings_portal.debug = is_debug;
+    }
+    #[cfg(feature = "inhibit")]
+    {
+        settings.inhibit.debug = is_debug;
     }
 
     Ok(settings)
 }
 
-#[cfg(feature = "filechooser")]
+#[cfg(feature = "settings")]
+fn toml_to_setting_value(
+    namespace: &str,
+    key: &str,
+    value: toml::Value,
+) -> Result<SettingValue, CliError> {
+    match value {
+        toml::Value::String(s) => Ok(SettingValue::Str(s)),
+        toml::Value::Boolean(b) => Ok(SettingValue::Bool(b)),
+        toml::Value::Integer(n) => {
+            if let Ok(u) = u32::try_from(n) {
+                Ok(SettingValue::U32(u))
+            } else {
+                Ok(SettingValue::I64(n))
+            }
+        }
+        other => Err(CliError::InvalidSetting {
+            key: format!("settings.namespaces.{namespace}.{key}"),
+            reason: format!(
+                "unsupported TOML type '{}' (expected string, boolean, or integer)",
+                other.type_str()
+            ),
+        }),
+    }
+}
+
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
 fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     let app_cfg = paths.app_config_dir();
     vec![app_cfg.clone(), app_cfg.join("scripts")]
 }
 
 /// Expands a leading `~` or `~/...` against `home_dir` without touching the real environment.
-#[cfg(feature = "filechooser")]
+#[cfg(any(
+    feature = "filechooser",
+    feature = "screenshot",
+    feature = "appchooser",
+    feature = "wallpaper",
+    feature = "notification",
+    feature = "access",
+    feature = "settings",
+    feature = "inhibit",
+))]
 #[must_use]
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {
     if raw == "~" {

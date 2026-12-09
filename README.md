@@ -1,31 +1,44 @@
 # xdg-desktop-portal-gigas
 
-An extensible Linux [`xdg-desktop-portal`](https://github.com/flatpak/xdg-desktop-portal)
-backend written in Rust, configured in TOML.
+An extensible, script-driven Linux [`xdg-desktop-portal`](https://github.com/flatpak/xdg-desktop-portal)
+backend written in Rust and configured in TOML — designed to replace `xdg-desktop-portal-gtk`
+and compositor-specific dialog portals while keeping every user-facing tool modular via `.sh`
+scripts.
 
-Currently implements the `org.freedesktop.impl.portal.FileChooser` backend (`OpenFile`,
-`SaveFile`, `SaveFiles`, and `org.freedesktop.impl.portal.Request.Close` cancellation) by
-invoking user-provided scripts in `~/.config/xdg-desktop-portal-gigas/` — no terminal
-emulator or file manager is hardcoded in the binary. Each portal capability is gated behind
-its own Cargo feature (`filechooser` in `default`) so additional portals can be added
-cleanly over time.
+## Supported portals
 
-## Features
+Every portal interface is gated behind its own Cargo feature (all 8 enabled in `default`) and
+has an independent runtime `enabled = true | false` toggle in `config.toml`:
 
-- Full `org.freedesktop.impl.portal.FileChooser` support:
-  - `OpenFile` (single file, multiple files, directory selection)
-  - `SaveFile` (with optional temporary save placeholder/help file and RAII cleanup)
-  - `SaveFiles` (batch directory selection with traversal sanitization and collision avoidance)
-- Immediate subprocess cancellation on `org.freedesktop.impl.portal.Request.Close`
-- Script-driven: calls your executable script in `~/.config/xdg-desktop-portal-gigas/` with
-  structured `XDP_GIGAS_*` environment variables and explicit CLI flags (never through a
-  shell string)
-- Starting directory modes (`suggested`, `default`, `last` persisted atomically in
-  `$XDG_STATE_HOME/xdg-desktop-portal-gigas/last_dir`)
-- Strict TOML configuration (`deny_unknown_fields`) with `CLI > config.toml > defaults`
-  precedence
-- Pure-Rust D-Bus (`zbus`, `#![forbid(unsafe_code)]`), `--replace` / `NameLost` handover,
-  and graceful `SIGTERM`/`SIGINT` shutdown
+| Portal interface | Cargo feature | Default script(s) | Included preset(s) |
+| --- | --- | --- | --- |
+| `org.freedesktop.impl.portal.FileChooser` (`OpenFile`, `SaveFile`, `SaveFiles`) | `filechooser` | `chooser.sh` | `filechooser-yazi-alacritty.sh` |
+| `org.freedesktop.impl.portal.Screenshot` (`Screenshot`, `PickColor`) | `screenshot` | `screenshot.sh`, `colorpicker.sh` | `screenshot-wayshot-waysip.sh`, `colorpicker-wayshot.sh` |
+| `org.freedesktop.impl.portal.AppChooser` (`ChooseApplication`, `UpdateChoices`) | `appchooser` | `appchooser.sh` | `appchooser-tofi.sh` |
+| `org.freedesktop.impl.portal.Wallpaper` (`SetWallpaperURI`) | `wallpaper` | `wallpaper.sh` | `wallpaper-awww-imgvwr.sh`, `wallpaper-hyprpaper-imgvwr.sh` |
+| `org.freedesktop.impl.portal.Notification` (`AddNotification`, `RemoveNotification`, `ActionInvoked`) | `notification` | `notification.sh` | `notification-notred.sh` |
+| `org.freedesktop.impl.portal.Access` (`AccessDialog`) | `access` | `access.sh` | `access-tofi.sh` |
+| `org.freedesktop.impl.portal.Settings` (`ReadAll`, `Read`, `ReadOne`, `SettingChanged`) | `settings` | *(static TOML; optional `settings.sh`)* | *(configured directly in `config.toml`)* |
+| `org.freedesktop.impl.portal.Inhibit` (`Inhibit`, `CreateMonitor`, `QueryEndResponse`, `Session.Close`) | `inhibit` | `inhibit.sh` | `inhibit-systemd.sh` |
+
+## Highlights
+
+- **Modular scripts, zero hardcoded tools**: every interactive portal invokes your executable
+  script directly via `execve` (never via a shell string) with clean `XDP_GIGAS_*` environment
+  variables and matching CLI flags.
+- **Generic templates + ready-to-use presets**: copy generic templates from [`examples/`](examples/)
+  or drop in ready-to-use scripts from [`examples/presets/`](examples/presets/) (`yazi` +
+  `alacritty`, `wayshot` + `waysip`, `tofi`, `awww`/`hyprpaper` + `imgvwr`, `notred`,
+  `systemd-inhibit`).
+- **Drop-in `Settings` replacement for `xdg-desktop-portal-gtk`**: serves
+  `org.freedesktop.appearance` (`color-scheme`, `accent-color`, `contrast`) and arbitrary
+  custom namespaces (such as `org.gnome.desktop.interface`) directly from `config.toml` with
+  zero subprocess overhead, plus an optional `settings.sh` override script.
+- **Immediate subprocess cancellation** on `org.freedesktop.impl.portal.Request.Close`.
+- **Strict TOML configuration** (`deny_unknown_fields`) with `CLI > config.toml > defaults`
+  precedence.
+- **Pure-Rust D-Bus** (`zbus`, `#![forbid(unsafe_code)]`), `--replace` / `NameLost` handover,
+  and graceful `SIGTERM`/`SIGINT` shutdown.
 
 ## Install
 
@@ -47,12 +60,28 @@ sed 's|@libexecdir@|/usr/local/libexec|g' data/xdg-desktop-portal-gigas.service.
   > /usr/lib/systemd/user/xdg-desktop-portal-gigas.service
 ```
 
-Configure `xdg-desktop-portal` to prefer `gigas` for `FileChooser` in
-`~/.config/xdg-desktop-portal/portals.conf`:
+Configure `xdg-desktop-portal` in `~/.config/xdg-desktop-portal/portals.conf` to use `gigas`
+(for example, alongside `wlr` or `hyprland` for ScreenCast while dropping
+`xdg-desktop-portal-gtk`):
+
+```ini
+[preferred]
+default=gigas
+org.freedesktop.impl.portal.ScreenCast=hyprland
+```
+
+Or selectively route individual portals:
 
 ```ini
 [preferred]
 org.freedesktop.impl.portal.FileChooser=gigas
+org.freedesktop.impl.portal.Screenshot=gigas
+org.freedesktop.impl.portal.AppChooser=gigas
+org.freedesktop.impl.portal.Wallpaper=gigas
+org.freedesktop.impl.portal.Notification=gigas
+org.freedesktop.impl.portal.Access=gigas
+org.freedesktop.impl.portal.Settings=gigas
+org.freedesktop.impl.portal.Inhibit=gigas
 ```
 
 Then restart the portal service:
@@ -65,63 +94,81 @@ systemctl --user restart xdg-desktop-portal.service
 ## Configuration
 
 Copy [`examples/config.toml`](examples/config.toml) to
-`~/.config/xdg-desktop-portal-gigas/config.toml` and copy
-[`examples/chooser.sh`](examples/chooser.sh) to
-`~/.config/xdg-desktop-portal-gigas/chooser.sh` (`chmod +x`), then customize `chooser.sh`
-for your preferred terminal and file manager.
+`~/.config/xdg-desktop-portal-gigas/config.toml` and install the scripts you want into
+`~/.config/xdg-desktop-portal-gigas/` (or `~/.config/xdg-desktop-portal-gigas/scripts/`) with
+`chmod +x`. Disable any portal you do not use by setting `enabled = false` in its section.
 
-| Key | Default | Meaning | CLI override |
-| --- | ------- | ------- | ------------ |
-| `log_level` | `"warn"` | Log verbosity: `error`, `warn`, `info`, `debug`, `trace` | `-l, --log-level` |
-| `filechooser.script` | `"chooser.sh"` | Script filename (searched in `~/.config/xdg-desktop-portal-gigas/` then `.../scripts/`) or explicit path (`~` supported) | — |
-| `filechooser.default_dir` | `"~"` | Fallback directory when suggested or last directory is unavailable | — |
-| `filechooser.open_mode` | `"suggested"` | Starting directory mode for `OpenFile`: `suggested`, `default`, `last` | — |
-| `filechooser.save_mode` | `"suggested"` | Starting directory mode for `SaveFile`/`SaveFiles`: `suggested`, `default`, `last` | — |
-| `filechooser.create_help_file` | `true` | Create a temporary placeholder file with save instructions for `SaveFile` | — |
-| `filechooser.env` | `{}` | Extra environment variables passed to the chooser script | — |
+| Key | Default | Meaning |
+| --- | ------- | ------- |
+| `log_level` | `"warn"` | Log verbosity: `error`, `warn`, `info`, `debug`, `trace` (`-l, --log-level`) |
+| `<portal>.enabled` | `true` | Enable or disable this portal interface at runtime (all 8 sections) |
+| `<portal>.env` | `{}` | Extra environment variables passed to that portal's script(s) |
+| `filechooser.script` | `"chooser.sh"` | FileChooser script filename or path (`~` supported) |
+| `filechooser.default_dir` | `"~"` | Fallback directory when suggested or last directory is unavailable |
+| `filechooser.open_mode` | `"suggested"` | Starting directory mode for `OpenFile`: `suggested`, `default`, `last` |
+| `filechooser.save_mode` | `"suggested"` | Starting directory mode for `SaveFile`/`SaveFiles`: `suggested`, `default`, `last` |
+| `filechooser.create_help_file` | `true` | Create temporary placeholder file with save instructions for `SaveFile` |
+| `screenshot.script` | `"screenshot.sh"` | Script for `Screenshot` captures |
+| `screenshot.colorpicker_script` | `"colorpicker.sh"` | Script for `PickColor` |
+| `screenshot.save_dir` | `"~/.cache/xdg-desktop-portal-gigas/screenshots"` | Directory where suggested screenshot paths are generated |
+| `appchooser.script` | `"appchooser.sh"` | Script for `ChooseApplication` |
+| `wallpaper.script` | `"wallpaper.sh"` | Script for `SetWallpaperURI` |
+| `notification.script` | `"notification.sh"` | Script for `AddNotification` and `RemoveNotification` |
+| `access.script` | `"access.sh"` | Script for `AccessDialog` |
+| `settings.color_scheme` | `"default"` | `org.freedesktop.appearance` `color-scheme`: `default`, `dark`, `light` |
+| `settings.accent_color` | *(unset)* | Optional `#RRGGBB` hex for `org.freedesktop.appearance` `accent-color` |
+| `settings.contrast` | `"normal"` | `org.freedesktop.appearance` `contrast`: `normal`, `high` |
+| `settings.namespaces.<ns>` | `{}` | Additional custom setting namespaces (strings, booleans, integers) |
+| `settings.script` | *(unset)* | Optional dynamic override script (`settings.sh`) |
+| `inhibit.script` | `"inhibit.sh"` | Script held open for `Inhibit` until `Request.Close` |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
 ignored.
 
-## Chooser script contract
+## Script contracts
 
-The portal invokes your script directly (`execve`, never via a shell) and passes both
-structured environment variables and matching CLI flags so you can consume whichever is
-easiest in your script language.
+Every script is invoked directly (`execve`, never through a shell) with `XDP_GIGAS_*`
+environment variables and matching CLI flags. Any key-value pairs under `[<portal>.env]` are
+exported with `XDP_GIGAS_*` contract variables taking precedence.
 
-### Environment variables
+- **FileChooser (`chooser.sh`)**: receives `XDP_GIGAS_MODE` (`open`|`save`|`save-files`),
+  `XDP_GIGAS_MULTIPLE`, `XDP_GIGAS_DIRECTORY`, `XDP_GIGAS_SAVE`, `XDP_GIGAS_PATH`,
+  `XDP_GIGAS_OUT`, `XDP_GIGAS_TITLE`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_CURRENT_NAME`,
+  `XDP_GIGAS_ACCEPT_LABEL`, `XDP_GIGAS_DEBUG`. Write newline-separated absolute paths to
+  `$XDP_GIGAS_OUT` (empty = cancel).
+- **Screenshot (`screenshot.sh`)**: receives `XDP_GIGAS_MODE=screenshot`,
+  `XDP_GIGAS_INTERACTIVE`, `XDP_GIGAS_IMAGE_OUT`, `XDP_GIGAS_OUT`, `XDP_GIGAS_APP_ID`,
+  `XDP_GIGAS_DEBUG`. Write the final absolute image path to `$XDP_GIGAS_OUT` (empty = cancel).
+- **PickColor (`colorpicker.sh`)**: receives `XDP_GIGAS_MODE=pick-color`, `XDP_GIGAS_OUT`,
+  `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Write `#RRGGBB`, `#RRGGBBAA`, `rgb(R, G, B)`, or
+  `R G B` (0..255 ints or 0.0..1.0 floats) to `$XDP_GIGAS_OUT` (empty = cancel).
+- **AppChooser (`appchooser.sh`)**: receives `XDP_GIGAS_MODE=appchooser`,
+  `XDP_GIGAS_CHOICES_FILE` (newline-separated desktop IDs), `XDP_GIGAS_OUT`,
+  `XDP_GIGAS_LAST_CHOICE`, `XDP_GIGAS_CONTENT_TYPE`, `XDP_GIGAS_FILENAME`,
+  `XDP_GIGAS_TITLE`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Write chosen desktop ID to
+  `$XDP_GIGAS_OUT` (empty = cancel).
+- **Wallpaper (`wallpaper.sh`)**: receives `XDP_GIGAS_MODE=wallpaper`, `XDP_GIGAS_PATH`,
+  `XDP_GIGAS_SET_ON` (`background`|`lockscreen`|`both`), `XDP_GIGAS_SHOW_PREVIEW`,
+  `XDP_GIGAS_OUT`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Exit 0 with empty `$XDP_GIGAS_OUT`
+  when applied, or write `cancel` to `$XDP_GIGAS_OUT` when the user declines preview.
+- **Notification (`notification.sh`)**: receives `XDP_GIGAS_MODE` (`add`|`remove`),
+  `XDP_GIGAS_NOTIFICATION_ID`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`, and (on `add`)
+  `XDP_GIGAS_TITLE`, `XDP_GIGAS_BODY`, `XDP_GIGAS_PRIORITY` (`low`|`normal`|`high`|`urgent`),
+  `XDP_GIGAS_ICON`, `XDP_GIGAS_DEFAULT_ACTION`.
+- **Access (`access.sh`)**: receives `XDP_GIGAS_MODE=access`, `XDP_GIGAS_OUT`,
+  `XDP_GIGAS_TITLE`, `XDP_GIGAS_SUBTITLE`, `XDP_GIGAS_BODY`, `XDP_GIGAS_GRANT_LABEL`,
+  `XDP_GIGAS_DENY_LABEL`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Write `grant` (allow) or
+  `deny`/empty (reject) to `$XDP_GIGAS_OUT`.
+- **Settings (`settings.sh`, optional)**: receives `XDP_GIGAS_MODE=settings`, `XDP_GIGAS_OUT`,
+  `XDP_GIGAS_DEBUG`. Write tab-separated lines `<namespace>\t<key>\t<type>\t<value>` (`type`:
+  `u32`, `i64`, `bool`, `str`, `rgb`) to `$XDP_GIGAS_OUT`.
+- **Inhibit (`inhibit.sh`)**: receives `XDP_GIGAS_MODE=inhibit`, `XDP_GIGAS_FLAGS` (CSV of
+  `logout`, `user-switch`, `suspend`, `idle`), `XDP_GIGAS_FLAGS_BITS`, `XDP_GIGAS_REASON`,
+  `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Stay running (prefer `exec`) until `Request.Close`
+  terminates the process.
 
-| Variable | Values | Meaning |
-| -------- | ------ | ------- |
-| `XDP_GIGAS_MODE` | `open` \| `save` \| `save-files` | Portal operation |
-| `XDP_GIGAS_MULTIPLE` | `1` \| `0` | Multiple selection allowed (`OpenFile`) |
-| `XDP_GIGAS_DIRECTORY` | `1` \| `0` | Directory selection (`OpenFile --directory` or `SaveFiles`) |
-| `XDP_GIGAS_SAVE` | `1` \| `0` | `1` for `SaveFile`, `0` otherwise |
-| `XDP_GIGAS_PATH` | absolute path | Start directory (`open`/`save-files`) or suggested target path (`save`) |
-| `XDP_GIGAS_OUT` | absolute path | Private temp file where your script writes selected path(s) |
-| `XDP_GIGAS_TITLE` | string | Sanitized dialog title from the requesting app |
-| `XDP_GIGAS_APP_ID` | string | Sanitized application ID from the requesting app |
-| `XDP_GIGAS_CURRENT_NAME` | string | Suggested filename (`SaveFile`), empty otherwise |
-| `XDP_GIGAS_ACCEPT_LABEL` | string | Optional custom accept label, empty otherwise |
-| `XDP_GIGAS_DEBUG` | `1` \| `0` | `1` when log level is `debug` or `trace` |
-
-Any key-value pairs under `[filechooser.env]` are also exported (with `XDP_GIGAS_*`
-contract variables taking precedence).
-
-### CLI flags passed to the script
-
-```text
---mode <open|save|save-files> --path <path> --out <out_file> \
-  [--multiple] [--directory] [--save] [--title <title>] [--app-id <id>] [--debug]
-```
-
-### Output contract
-
-- Write selected absolute path(s), one per line, to `$XDP_GIGAS_OUT` (`--out`).
-- Exit `0` with an empty `$XDP_GIGAS_OUT` to cancel the dialog (`response = 1`).
-- Exiting non-zero logs stderr and returns portal failure (`response = 2`).
-- If the calling application invokes `Request.Close`, the daemon terminates the running
-  script immediately and returns `response = 1`.
+See the commented templates in [`examples/`](examples/) and ready-to-use scripts in
+[`examples/presets/`](examples/presets/) for complete examples.
 
 ## Usage & CLI flags
 
@@ -129,7 +176,7 @@ contract variables taking precedence).
 xdg-desktop-portal-gigas                     # run D-Bus portal daemon
 xdg-desktop-portal-gigas -r -l debug         # replace running instance with debug logs
 xdg-desktop-portal-gigas --print-config      # print resolved effective settings
-xdg-desktop-portal-gigas --check-config      # validate config and chooser script
+xdg-desktop-portal-gigas --check-config      # validate config and enabled portal scripts
 xdg-desktop-portal-gigas -c /path/to.toml    # use explicit config file
 xdg-desktop-portal-gigas --no-config         # ignore default config file
 ```
@@ -142,9 +189,10 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 
 ## Cargo features
 
-- `filechooser` (enabled in `default`): compiles the `FileChooser` domain, use cases, and
-  D-Bus interface. Building with `--no-default-features` compiles the core daemon shell
-  without `FileChooser`.
+All 8 portal features (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
+`access`, `settings`, `inhibit`) are enabled in `default`. Build any subset with
+`--no-default-features --features ...`, or build `--no-default-features` for the minimal
+daemon shell.
 
 ## Development
 

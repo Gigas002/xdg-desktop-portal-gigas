@@ -3,9 +3,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use tempfile::NamedTempFile;
+use tempfile::{Builder, NamedTempFile};
 use xdg_desktop_portal_gigas_core::screenshot::{
     PickColorRequest, RgbColor, ScreenshotRequest, build_colorpicker_invocation,
     build_screenshot_invocation, parse_color_output, parse_screenshot_output,
@@ -16,8 +15,6 @@ use crate::cancel::CancelToken;
 use crate::error::AppError;
 use crate::resolver::resolve_script;
 use crate::runner::{MAX_SCRIPT_OUTPUT_BYTES, ScriptRunner, read_bounded_output};
-
-static SCREENSHOT_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Runtime configuration for [`ScreenshotService`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,11 +97,15 @@ impl<R: ScriptRunner> ScreenshotService<R> {
             source,
         })?;
 
-        let seq = SCREENSHOT_SEQ.fetch_add(1, Ordering::Relaxed);
-        let image_out = self
-            .config
-            .save_dir
-            .join(format!("screenshot-{}-{seq}.png", std::process::id()));
+        let image_file = Builder::new()
+            .prefix("screenshot-")
+            .suffix(".png")
+            .tempfile_in(&self.config.save_dir)
+            .map_err(|source| AppError::StateIo {
+                path: self.config.save_dir.clone(),
+                source,
+            })?;
+        let image_out = image_file.path().to_path_buf();
 
         let out_file = NamedTempFile::new().map_err(|source| AppError::TempFile { source })?;
         let invocation = build_screenshot_invocation(
@@ -138,6 +139,13 @@ impl<R: ScriptRunner> ScreenshotService<R> {
                 uri: None,
             });
         };
+
+        if path == image_out {
+            image_file.keep().map_err(|err| AppError::StateIo {
+                path: image_out,
+                source: err.error,
+            })?;
+        }
 
         let uri = encode_file_uri(path_to_bytes(&path))?;
         Ok(ScreenshotResult {

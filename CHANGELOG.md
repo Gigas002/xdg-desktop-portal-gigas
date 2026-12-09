@@ -56,6 +56,9 @@ All notable changes to this project will be documented in this file.
 - Drained remaining child `stderr` bytes to sink past the 16 KiB capture cap in both
   `TokioScriptRunner` and `StdScriptRunner` so verbose scripts (such as `--log-level debug`
   traces) never receive `SIGPIPE`.
+- Replaced predictable `screenshot-<pid>-<seq>.png` filenames in `ScreenshotService` with
+  unique RAII `NamedTempFile` targets in `screenshot.save_dir` that are cleaned up
+  automatically on cancel, failure, or custom-path output and kept only on success.
 
 ## [0.1.0] - 2026-12-08
 

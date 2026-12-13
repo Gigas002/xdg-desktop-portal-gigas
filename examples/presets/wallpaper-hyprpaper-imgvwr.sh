@@ -25,6 +25,7 @@ if [ "${XDP_GIGAS_SHOW_PREVIEW:-0}" = "1" ]; then
     fi
 fi
 
-hyprctl hyprpaper preload "$path" >/dev/null
+# hyprpaper before 0.8 needs the image preloaded; 0.8 loads it on demand and rejects preload.
+hyprctl hyprpaper preload "$path" >/dev/null 2>&1 || true
 hyprctl hyprpaper wallpaper ",$path" >/dev/null
 : > "$out"

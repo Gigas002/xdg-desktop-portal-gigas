@@ -26,6 +26,8 @@ All notable changes to this project will be documented in this file.
   `colorpicker-waypicker.sh`.
 - The screenshot and screencast presets run `wayshot --no-config`: a personal or older
   `~/.config/wayshot/config.toml` made every portal screenshot fail.
+- The hyprpaper wallpaper preset no longer fails on hyprpaper 0.8, which rejects
+  `preload`; it still preloads for older hyprpaper.
 
 ## [0.3.0] - 2026-12-13
 

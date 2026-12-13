@@ -309,3 +309,48 @@ fn shipped_scripts_pass_only_flags_their_tools_accept() {
         }
     }
 }
+
+/// Regression: hyprpaper 0.8 rejects `preload` ("invalid hyprpaper request"), and the
+/// hyprpaper preset failed on it before setting the wallpaper.
+#[cfg(unix)]
+#[test]
+fn hyprpaper_preset_sets_the_wallpaper_when_preload_is_rejected() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let bin_dir = dir.path().join("bin");
+    fs::create_dir(&bin_dir).expect("bin dir");
+    let calls = dir.path().join("calls");
+    let hyprctl = bin_dir.join("hyprctl");
+    fs::write(
+        &hyprctl,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n\
+             [ \"$2\" = preload ] && {{ echo 'error: invalid hyprpaper request'; exit 1; }}\nexit 0\n",
+            calls.display()
+        ),
+    )
+    .expect("write hyprctl");
+    fs::set_permissions(&hyprctl, fs::Permissions::from_mode(0o755)).expect("chmod");
+    let out_file = dir.path().join("out");
+    let preset = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/presets/wallpaper-hyprpaper-imgvwr.sh");
+
+    let status = Command::new("sh")
+        .arg(&preset)
+        .env_clear()
+        .env("PATH", format!("{}:/usr/bin:/bin", bin_dir.display()))
+        .env("XDP_GIGAS_PATH", "/walls/sea.png")
+        .env("XDP_GIGAS_OUT", &out_file)
+        .env("XDP_GIGAS_SHOW_PREVIEW", "0")
+        .status()
+        .expect("run preset");
+
+    assert!(status.success(), "preset failed: {status}");
+    let calls = fs::read_to_string(&calls).expect("calls");
+    assert!(
+        calls
+            .lines()
+            .any(|l| l == "hyprpaper wallpaper ,/walls/sea.png"),
+        "calls: {calls}"
+    );
+    assert_eq!(fs::read_to_string(&out_file).expect("out"), "");
+}

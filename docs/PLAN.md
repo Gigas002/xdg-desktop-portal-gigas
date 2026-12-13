@@ -262,7 +262,7 @@ Script contracts (each also in the README's "Script contracts"):
   per-session `Session` objects, `Closed` when the script ends), config, templates and the
   `screencast-waycast-tofi.sh` preset (outputs, windows and a waysip region).
 - [x] 6.3 Email (`ComposeEmail`), template and `email-xdg-email.sh` preset.
-- [ ] 6.4 Account (`GetUserInformation`), template and `account-tofi.sh` preset.
+- [x] 6.4 Account (`GetUserInformation`), template and `account-tofi.sh` preset.
 - [ ] 6.5 Print (`PreparePrint`, `Print`: the document's fd copied to a temp file),
   template and `print-lp.sh` preset.
 - [ ] 6.6 Background (`GetAppState`, `NotifyBackground`, `EnableAutostart`), template and
@@ -292,3 +292,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 6.1 Shared tracker of long-running scripts: `dbus/active` (`ActiveScripts`, from `Inhibit`'s `ActiveInhibits`), unit-tested; `ScreenCast` registers its scripts there too.
 - [x] 6.2 ScreenCast: core, `-app` `StreamRunner` port, binary `dbus/stream` + `dbus/screencast`, config, template and Hyprland preset; unit + private-bus tests.
 - [x] 6.3 Email: `ComposeEmail` across the three crates, `email.sh` template and `email-xdg-email.sh` preset; unit + private-bus tests.
+- [x] 6.4 Account: `GetUserInformation` across the three crates, `account.sh` template and `account-tofi.sh` preset; unit + private-bus tests.

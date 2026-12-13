@@ -133,6 +133,9 @@ text-scaling-factor = 1
 [inhibit]
 script = "my-inhibit.sh"
 
+[account]
+script = "my-account.sh"
+
 [email]
 script = "my-email.sh"
 

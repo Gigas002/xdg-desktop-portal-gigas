@@ -4,6 +4,8 @@
 
 #[cfg(feature = "access")]
 pub mod access;
+#[cfg(feature = "account")]
+pub mod account;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
 #[cfg(feature = "email")]

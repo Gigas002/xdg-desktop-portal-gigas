@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
   `examples/screencast.sh` and preset `screencast-waycast-tofi.sh` (waycast, wayshot,
   waysip, tofi).
 - `org.freedesktop.impl.portal.Email` (feature `email`): `ComposeEmail` hands recipients, subject, body and local attachments to `email.sh`; template `examples/email.sh` and preset `email-xdg-email.sh` (xdg-utils).
+- `org.freedesktop.impl.portal.Account` (feature `account`): `GetUserInformation` returns the `id`, `name` and `image` that `account.sh` shares; template `examples/account.sh` and preset `account-tofi.sh` (passwd name and `~/.face`).
 
 ## [0.2.0] - 2026-12-09
 

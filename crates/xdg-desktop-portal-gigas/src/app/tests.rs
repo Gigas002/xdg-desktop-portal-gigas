@@ -91,6 +91,10 @@ fn check_config_validates_configured_script() {
     {
         settings.inhibit.enabled = false;
     }
+    #[cfg(feature = "account")]
+    {
+        settings.account.enabled = false;
+    }
     #[cfg(feature = "email")]
     {
         settings.email.enabled = false;

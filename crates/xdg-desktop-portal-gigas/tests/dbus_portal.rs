@@ -1445,4 +1445,56 @@ mod script_portals {
             });
         }
     }
+
+    #[cfg(feature = "account")]
+    mod account {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Account";
+
+        #[test]
+        fn get_user_information_returns_what_the_script_shares() {
+            run(async {
+                let h = Harness::start(&[(
+                    "account.sh",
+                    "#!/bin/sh
+printf 'id=u\nname=%s\nimage=/home/u/.face\n' \"$XDP_GIGAS_REASON\" > \"$XDP_GIGAS_OUT\"\n",
+                )])
+                .await;
+                let mut options = Results::new();
+                options.insert("reason".into(), ov("Sign recipes"));
+                let (code, results): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "GetUserInformation",
+                        &(path("/r/a1"), "org.test.App", "", options),
+                    )
+                    .await
+                    .expect("GetUserInformation");
+                assert_eq!(code, 0);
+                let text = |k: &str| String::try_from(results[k].try_clone().unwrap()).unwrap();
+                assert_eq!(text("id"), "u");
+                assert_eq!(text("name"), "Sign recipes");
+                assert_eq!(text("image"), "file:///home/u/.face");
+            });
+        }
+
+        #[test]
+        fn a_script_that_shares_nothing_cancels() {
+            run(async {
+                let h = Harness::start(&[("account.sh", "#!/bin/sh\n")]).await;
+                let (code, results): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "GetUserInformation",
+                        &(path("/r/a2"), "", "", Results::new()),
+                    )
+                    .await
+                    .expect("GetUserInformation");
+                assert_eq!((code, results.len()), (1, 0));
+            });
+        }
+    }
 }

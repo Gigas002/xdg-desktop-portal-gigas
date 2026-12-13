@@ -22,6 +22,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | `org.freedesktop.impl.portal.Inhibit` (`Inhibit`, `CreateMonitor`, `QueryEndResponse`, `Session.Close`) | `inhibit` | `inhibit.sh` | `inhibit-systemd.sh` |
 | `org.freedesktop.impl.portal.ScreenCast` (`CreateSession`, `SelectSources`, `Start`, `Session.Close`; monitors, regions and windows; restore tokens) | `screencast` | `screencast.sh` | `screencast-waycast-tofi.sh` |
 | `org.freedesktop.impl.portal.Email` (`ComposeEmail`) | `email` | `email.sh` | `email-xdg-email.sh` |
+| `org.freedesktop.impl.portal.Account` (`GetUserInformation`) | `account` | `account.sh` | `account-tofi.sh` |
 
 ## Highlights
 
@@ -85,6 +86,7 @@ org.freedesktop.impl.portal.Settings=gigas
 org.freedesktop.impl.portal.Inhibit=gigas
 org.freedesktop.impl.portal.ScreenCast=gigas
 org.freedesktop.impl.portal.Email=gigas
+org.freedesktop.impl.portal.Account=gigas
 ```
 
 Then restart the portal service:
@@ -126,6 +128,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `inhibit.script` | `"inhibit.sh"` | Script held open for `Inhibit` until `Request.Close` |
 | `screencast.script` | `"screencast.sh"` | Script that picks and streams for `ScreenCast.Start`, held until `Session.Close` |
 | `email.script` | `"email.sh"` | Script that hands `ComposeEmail` to your mail client |
+| `account.script` | `"account.sh"` | Script that answers `GetUserInformation` |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
 ignored.
@@ -185,6 +188,10 @@ exported with `XDP_GIGAS_*` contract variables taking precedence.
   body), `XDP_GIGAS_ATTACHMENTS_FILE` (attachment paths, one per line; only local files are
   accepted), `XDP_GIGAS_OUT`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Exit 0 once the composer
   has the mail; write `cancel` to `$XDP_GIGAS_OUT` to cancel.
+- **Account (`account.sh`)**: receives `XDP_GIGAS_MODE=account`, `XDP_GIGAS_REASON`,
+  `XDP_GIGAS_OUT`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Write `id=`, `name=` and optionally
+  `image=` (an absolute path or `file://` URI) lines to `$XDP_GIGAS_OUT` to share; nothing
+  declines.
 
 See the commented templates in [`examples/`](examples/) and ready-to-use scripts in
 [`examples/presets/`](examples/presets/) for complete examples.
@@ -209,7 +216,7 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 ## Cargo features
 
 Every portal feature (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
-`access`, `settings`, `inhibit`, `screencast`, `email`) is enabled in `default`. Build any subset with
+`access`, `settings`, `inhibit`, `screencast`, `email`, `account`) is enabled in `default`. Build any subset with
 `--no-default-features --features ...`, or build `--no-default-features` for the minimal
 daemon shell.
 

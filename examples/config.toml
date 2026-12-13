@@ -95,3 +95,9 @@ enabled = true
 script = "email.sh"
 
 [email.env]
+
+[account]
+enabled = true
+script = "account.sh"
+
+[account.env]

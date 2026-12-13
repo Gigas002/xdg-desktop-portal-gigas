@@ -144,6 +144,16 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
+    #[cfg(feature = "account")]
+    {
+        let section = &settings.account;
+        writeln!(out)?;
+        writeln!(out, "[account]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "account", &section.extra_env)?;
+    }
+
     #[cfg(feature = "email")]
     {
         let section = &settings.email;
@@ -260,6 +270,16 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "inhibit: disabled")?;
     }
 
+    #[cfg(feature = "account")]
+    if settings.account.enabled {
+        use xdg_desktop_portal_gigas_app::{AccountService, StdScriptRunner};
+        let service = AccountService::new(settings.account.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "account.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "account: disabled")?;
+    }
+
     #[cfg(feature = "email")]
     if settings.email.enabled {
         use xdg_desktop_portal_gigas_app::{EmailService, StdScriptRunner};
@@ -316,6 +336,7 @@ fn format_paths(paths: &[std::path::PathBuf]) -> String {
     feature = "inhibit",
     feature = "screencast",
     feature = "email",
+    feature = "account",
 ))]
 fn print_extra_env(
     out: &mut impl Write,

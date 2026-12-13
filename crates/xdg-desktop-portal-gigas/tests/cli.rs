@@ -116,6 +116,7 @@ fn example_config_and_example_scripts_are_valid() {
         "notification.sh",
         "access.sh",
         "inhibit.sh",
+        "account.sh",
         "email.sh",
         "screencast.sh",
         "settings.sh",
@@ -131,6 +132,7 @@ fn example_config_and_example_scripts_are_valid() {
         "access-tofi.sh",
         "inhibit-systemd.sh",
         "screencast-waycast-tofi.sh",
+        "account-tofi.sh",
         "email-xdg-email.sh",
     ];
 
@@ -216,6 +218,8 @@ enabled = false
 enabled = true
 color_scheme = "dark"
 [inhibit]
+enabled = false
+[account]
 enabled = false
 [email]
 enabled = false

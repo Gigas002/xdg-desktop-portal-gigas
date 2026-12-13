@@ -9,6 +9,7 @@
     feature = "inhibit",
     feature = "screencast",
     feature = "email",
+    feature = "account",
 ))]
 use zbus::OwnedVariant;
 
@@ -34,6 +35,7 @@ pub fn extract_bool(key: &str, val: &OwnedVariant) -> Result<bool, String> {
     feature = "access",
     feature = "inhibit",
     feature = "email",
+    feature = "account",
 ))]
 pub fn extract_string(key: &str, val: &OwnedVariant) -> Result<String, String> {
     let cloned = val

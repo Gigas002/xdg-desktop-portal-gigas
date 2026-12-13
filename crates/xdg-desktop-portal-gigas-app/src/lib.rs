@@ -5,6 +5,8 @@
 
 #[cfg(feature = "access")]
 pub mod access;
+#[cfg(feature = "account")]
+pub mod account;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
 pub mod cancel;
@@ -32,6 +34,8 @@ pub mod wallpaper;
 
 #[cfg(feature = "access")]
 pub use access::{AccessConfig, AccessResult, AccessService};
+#[cfg(feature = "account")]
+pub use account::{AccountConfig, AccountService};
 #[cfg(feature = "appchooser")]
 pub use appchooser::{AppChooserConfig, AppChooserResult, AppChooserService};
 pub use cancel::CancelToken;

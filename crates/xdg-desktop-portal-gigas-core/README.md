@@ -18,7 +18,7 @@ Modules:
   [`appchooser`](src/appchooser/mod.rs), [`wallpaper`](src/wallpaper/mod.rs),
   [`notification`](src/notification/mod.rs), [`access`](src/access/mod.rs),
   [`settings`](src/settings/mod.rs), [`inhibit`](src/inhibit/mod.rs), and
-  [`screencast`](src/screencast/mod.rs).
+  [`screencast`](src/screencast/mod.rs), [`email`](src/email/mod.rs).
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit`, `screencast` (all enabled in `default`).
+`settings`, `inhibit`, `screencast`, `email` (all enabled in `default`).

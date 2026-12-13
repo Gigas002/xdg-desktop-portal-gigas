@@ -28,7 +28,8 @@ Modules:
   - [`inhibit`](src/inhibit/mod.rs): `InhibitService`.
   - [`screencast`](src/screencast/mod.rs): `ScreenCastService` over the `StreamRunner` port
     (a script that keeps running after its first stdout line, the PipeWire node id).
+  - [`email`](src/email/mod.rs): `EmailService` (body and attachment list in temp files).
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit`, `screencast` (all enabled in `default`, forwarding matching features to
+`settings`, `inhibit`, `screencast`, `email` (all enabled in `default`, forwarding matching features to
 `xdg-desktop-portal-gigas-core`).

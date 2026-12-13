@@ -116,6 +116,7 @@ fn example_config_and_example_scripts_are_valid() {
         "notification.sh",
         "access.sh",
         "inhibit.sh",
+        "email.sh",
         "screencast.sh",
         "settings.sh",
     ];
@@ -130,6 +131,7 @@ fn example_config_and_example_scripts_are_valid() {
         "access-tofi.sh",
         "inhibit-systemd.sh",
         "screencast-waycast-tofi.sh",
+        "email-xdg-email.sh",
     ];
 
     // Verify POSIX shell syntax of all shipped templates and presets.
@@ -214,6 +216,8 @@ enabled = false
 enabled = true
 color_scheme = "dark"
 [inhibit]
+enabled = false
+[email]
 enabled = false
 [screencast]
 enabled = false

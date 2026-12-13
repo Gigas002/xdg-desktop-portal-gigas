@@ -1295,3 +1295,154 @@ mod screencast_dbus {
         });
     }
 }
+
+/// Email, Account, Print and Background: a call, a script, a response.
+mod script_portals {
+    #![allow(dead_code)]
+
+    use std::collections::HashMap;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use zbus::{OwnedObjectPath, OwnedVariant, Proxy, Variant};
+
+    use super::*;
+
+    pub type Results = HashMap<String, OwnedVariant>;
+
+    pub fn ov<T: Into<Variant<'static>>>(v: T) -> OwnedVariant {
+        v.into().try_into_owned().expect("owned variant")
+    }
+
+    pub fn path(p: &str) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(p).expect("object path")
+    }
+
+    /// A private bus and a portal reading the given scripts from a scratch HOME.
+    pub struct Harness {
+        _bus: PrivateBus,
+        pub home: TempDir,
+        pub conn: Connection,
+        _portal: PortalGuard,
+    }
+
+    impl Harness {
+        pub async fn start(scripts: &[(&str, &str)]) -> Self {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+            for (name, body) in scripts {
+                let script = app_cfg.join(name);
+                fs::write(&script, body).expect("write script");
+                fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+            }
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+            let portal = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+            Self {
+                _bus: bus,
+                home,
+                conn,
+                _portal: portal,
+            }
+        }
+
+        pub async fn proxy(&self, iface: &'static str) -> Proxy<'static> {
+            Proxy::new(
+                &self.conn,
+                BUS_NAME,
+                "/org/freedesktop/portal/desktop",
+                iface,
+            )
+            .await
+            .expect("proxy")
+        }
+
+        /// A file in the scratch HOME, for scripts to write what they saw.
+        pub fn file(&self, name: &str) -> std::path::PathBuf {
+            self.home.path().join(name)
+        }
+    }
+
+    pub fn run(test: impl std::future::Future<Output = ()>) {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime")
+            .block_on(test);
+    }
+
+    #[cfg(feature = "email")]
+    mod email {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Email";
+
+        #[test]
+        fn compose_email_hands_the_mail_to_the_script() {
+            run(async {
+                let seen = tempfile::tempdir().expect("tempdir");
+                let log = seen.path().join("seen");
+                let script = format!(
+                    "#!/bin/sh\nset -eu\n{{ printf '%s|%s|%s\\n' \"$XDP_GIGAS_TO\" \"$XDP_GIGAS_SUBJECT\" \"$XDP_GIGAS_CC\"; \
+                     cat \"$XDP_GIGAS_BODY_FILE\"; echo; cat \"$XDP_GIGAS_ATTACHMENTS_FILE\"; }} > '{}'\n",
+                    log.display()
+                );
+                let h = Harness::start(&[("email.sh", &script)]).await;
+                let mut options = Results::new();
+                options.insert("address".into(), ov("a@x.org"));
+                options.insert("cc".into(), ov(vec!["c@x.org"]));
+                options.insert("subject".into(), ov("Report"));
+                options.insert("body".into(), ov("line 1\nline 2"));
+                options.insert("attachments".into(), ov(vec!["file:///tmp/r%201.pdf"]));
+                let (code, _): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "ComposeEmail",
+                        &(path("/r/e1"), "org.test.Mail", "", options),
+                    )
+                    .await
+                    .expect("ComposeEmail");
+                assert_eq!(code, 0);
+                assert_eq!(
+                    fs::read_to_string(&log).expect("seen"),
+                    "a@x.org|Report|c@x.org\nline 1\nline 2\n/tmp/r 1.pdf\n"
+                );
+            });
+        }
+
+        #[test]
+        fn compose_email_is_cancelled_by_the_script_and_fails_on_a_remote_attachment() {
+            run(async {
+                let h = Harness::start(&[(
+                    "email.sh",
+                    "#!/bin/sh\necho cancel > \"$XDP_GIGAS_OUT\"\n",
+                )])
+                .await;
+                let email = h.proxy(IFACE).await;
+                let (code, _): (u32, Results) = email
+                    .call("ComposeEmail", &(path("/r/e2"), "", "", Results::new()))
+                    .await
+                    .expect("ComposeEmail");
+                assert_eq!(code, 1);
+                let mut options = Results::new();
+                options.insert("attachments".into(), ov(vec!["https://x.org/a"]));
+                let (code, _): (u32, Results) = email
+                    .call("ComposeEmail", &(path("/r/e3"), "", "", options))
+                    .await
+                    .expect("ComposeEmail");
+                assert_eq!(code, 2);
+            });
+        }
+    }
+}

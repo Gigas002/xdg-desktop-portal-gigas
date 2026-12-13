@@ -8,6 +8,8 @@ pub mod access;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
 pub mod cancel;
+#[cfg(feature = "email")]
+pub mod email;
 pub mod error;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
@@ -33,6 +35,8 @@ pub use access::{AccessConfig, AccessResult, AccessService};
 #[cfg(feature = "appchooser")]
 pub use appchooser::{AppChooserConfig, AppChooserResult, AppChooserService};
 pub use cancel::CancelToken;
+#[cfg(feature = "email")]
+pub use email::{EmailConfig, EmailService};
 pub use error::AppError;
 #[cfg(feature = "filechooser")]
 pub use filechooser::{FileChooserConfig, FileChooserResult, FileChooserService};

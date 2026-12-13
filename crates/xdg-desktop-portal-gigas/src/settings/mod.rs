@@ -12,6 +12,7 @@
     feature = "settings",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 use std::collections::BTreeMap;
 use std::fmt;
@@ -25,6 +26,7 @@ use std::fmt;
     feature = "settings",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 use std::path::Path;
 use std::path::PathBuf;
@@ -34,6 +36,8 @@ use std::str::FromStr;
 use xdg_desktop_portal_gigas_app::AccessConfig;
 #[cfg(feature = "appchooser")]
 use xdg_desktop_portal_gigas_app::AppChooserConfig;
+#[cfg(feature = "email")]
+use xdg_desktop_portal_gigas_app::EmailConfig;
 #[cfg(feature = "filechooser")]
 use xdg_desktop_portal_gigas_app::FileChooserConfig;
 #[cfg(feature = "inhibit")]
@@ -98,6 +102,10 @@ pub const DEFAULT_INHIBIT_SCRIPT_NAME: &str = "inhibit.sh";
 #[cfg(feature = "screencast")]
 pub const DEFAULT_SCREENCAST_SCRIPT_NAME: &str = "screencast.sh";
 
+/// Default email script filename.
+#[cfg(feature = "email")]
+pub const DEFAULT_EMAIL_SCRIPT_NAME: &str = "email.sh";
+
 /// Resolved daemon log verbosity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LogLevel {
@@ -138,6 +146,7 @@ impl LogLevel {
         feature = "settings",
         feature = "inhibit",
         feature = "screencast",
+        feature = "email",
     ))]
     #[must_use]
     pub const fn is_debug_or_more(self) -> bool {
@@ -286,6 +295,9 @@ pub struct Settings {
     /// Resolved Inhibit portal configuration.
     #[cfg(feature = "inhibit")]
     pub inhibit: InhibitConfig,
+    /// Resolved Email portal configuration.
+    #[cfg(feature = "email")]
+    pub email: EmailConfig,
     /// Resolved ScreenCast portal configuration.
     #[cfg(feature = "screencast")]
     pub screencast: ScreenCastConfig,
@@ -305,6 +317,7 @@ impl Settings {
             feature = "settings",
             feature = "inhibit",
             feature = "screencast",
+            feature = "email",
         )))]
         let _ = paths;
 
@@ -318,6 +331,7 @@ impl Settings {
             feature = "settings",
             feature = "inhibit",
             feature = "screencast",
+            feature = "email",
         ))]
         let script_dirs = default_script_dirs(paths);
 
@@ -403,6 +417,14 @@ impl Settings {
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
+            #[cfg(feature = "email")]
+            email: EmailConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_EMAIL_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
             #[cfg(feature = "screencast")]
             screencast: ScreenCastConfig {
                 enabled: true,
@@ -450,6 +472,10 @@ impl Settings {
         #[cfg(feature = "inhibit")]
         if self.inhibit.enabled {
             out.push("org.freedesktop.impl.portal.Inhibit");
+        }
+        #[cfg(feature = "email")]
+        if self.email.enabled {
+            out.push("org.freedesktop.impl.portal.Email");
         }
         #[cfg(feature = "screencast")]
         if self.screencast.enabled {
@@ -652,6 +678,19 @@ pub fn resolve(
             }
         }
 
+        #[cfg(feature = "email")]
+        if let Some(section) = cfg.email {
+            if let Some(enabled) = section.enabled {
+                settings.email.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.email.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.email.extra_env = env;
+            }
+        }
+
         #[cfg(feature = "screencast")]
         if let Some(section) = cfg.screencast {
             if let Some(enabled) = section.enabled {
@@ -690,6 +729,7 @@ pub fn resolve(
         feature = "settings",
         feature = "inhibit",
         feature = "screencast",
+        feature = "email",
     ))]
     let is_debug = settings.log_level.is_debug_or_more();
 
@@ -724,6 +764,10 @@ pub fn resolve(
     #[cfg(feature = "inhibit")]
     {
         settings.inhibit.debug = is_debug;
+    }
+    #[cfg(feature = "email")]
+    {
+        settings.email.debug = is_debug;
     }
     #[cfg(feature = "screencast")]
     {
@@ -779,6 +823,7 @@ fn toml_to_setting_value(
     feature = "settings",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     let app_cfg = paths.app_config_dir();
@@ -796,6 +841,7 @@ fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     feature = "settings",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 #[must_use]
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {

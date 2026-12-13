@@ -6,6 +6,8 @@
 pub mod access;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "email")]
+pub mod email;
 pub mod error;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;

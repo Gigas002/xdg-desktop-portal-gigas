@@ -27,6 +27,7 @@ default = [
     "settings",
     "inhibit",
     "screencast",
+    "email",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
@@ -68,6 +69,10 @@ inhibit = [
 ]
 screencast = [
     "xdg-desktop-portal-gigas-core/screencast",
+    "dep:tempfile",
+]
+email = [
+    "xdg-desktop-portal-gigas-core/email",
     "dep:tempfile",
 ]
 

@@ -241,9 +241,9 @@ Script contracts (each also in the README's "Script contracts"):
   --pipewire ...`). It runs until `Session.Close`; when it exits, the session closes.
   Exiting before a node id: cancelled (status 0) or failed.
 - `email.sh` (`ComposeEmail`): `XDP_GIGAS_TO`, `XDP_GIGAS_CC`, `XDP_GIGAS_BCC`
-  (newline-separated), `XDP_GIGAS_SUBJECT`, `XDP_GIGAS_BODY`,
-  `XDP_GIGAS_ATTACHMENTS_FILE` (newline-separated paths); `cancel` in `$XDP_GIGAS_OUT`
-  cancels.
+  (newline-separated), `XDP_GIGAS_SUBJECT`, `XDP_GIGAS_BODY_FILE` (a body can outgrow an
+  environment variable), `XDP_GIGAS_ATTACHMENTS_FILE` (newline-separated paths); `cancel`
+  in `$XDP_GIGAS_OUT` cancels.
 - `account.sh` (`GetUserInformation`): `XDP_GIGAS_REASON`; writes `id=`, `name=`,
   `image=` lines (empty: cancelled).
 - `print.sh` (`PreparePrint` then `Print`): `XDP_GIGAS_MODE=prepare` writes the chosen
@@ -261,7 +261,7 @@ Script contracts (each also in the README's "Script contracts"):
   that keeps the script running after its first stdout line), binary (`ScreenCast` v5 +
   per-session `Session` objects, `Closed` when the script ends), config, templates and the
   `screencast-waycast-tofi.sh` preset (outputs, windows and a waysip region).
-- [ ] 6.3 Email (`ComposeEmail`), template and `email-xdg-email.sh` preset.
+- [x] 6.3 Email (`ComposeEmail`), template and `email-xdg-email.sh` preset.
 - [ ] 6.4 Account (`GetUserInformation`), template and `account-tofi.sh` preset.
 - [ ] 6.5 Print (`PreparePrint`, `Print`: the document's fd copied to a temp file),
   template and `print-lp.sh` preset.
@@ -291,3 +291,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 5.1 Modular portal suite: added `Screenshot` (`Screenshot` + `PickColor`), `AppChooser`, `Wallpaper`, `Notification`, `Access`, `Settings`, and `Inhibit` (+ `Session`) across `-core`, `-app`, and binary crate with per-portal Cargo features, runtime `enabled` toggles, generic `examples/*.sh` templates, and Gigas-stack `examples/presets/*.sh` presets.
 - [x] 6.1 Shared tracker of long-running scripts: `dbus/active` (`ActiveScripts`, from `Inhibit`'s `ActiveInhibits`), unit-tested; `ScreenCast` registers its scripts there too.
 - [x] 6.2 ScreenCast: core, `-app` `StreamRunner` port, binary `dbus/stream` + `dbus/screencast`, config, template and Hyprland preset; unit + private-bus tests.
+- [x] 6.3 Email: `ComposeEmail` across the three crates, `email.sh` template and `email-xdg-email.sh` preset; unit + private-bus tests.

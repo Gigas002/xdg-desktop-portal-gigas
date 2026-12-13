@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
   id), with restore tokens, hidden or embedded cursor, and `Session.Close`; template
   `examples/screencast.sh` and preset `screencast-waycast-tofi.sh` (waycast, wayshot,
   waysip, tofi).
+- `org.freedesktop.impl.portal.Email` (feature `email`): `ComposeEmail` hands recipients, subject, body and local attachments to `email.sh`; template `examples/email.sh` and preset `email-xdg-email.sh` (xdg-utils).
 
 ## [0.2.0] - 2026-12-09
 

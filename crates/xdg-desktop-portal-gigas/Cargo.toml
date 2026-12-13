@@ -34,6 +34,7 @@ default = [
     "settings",
     "inhibit",
     "screencast",
+    "email",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-app/filechooser",
@@ -70,6 +71,10 @@ inhibit = [
 screencast = [
     "xdg-desktop-portal-gigas-app/screencast",
     "xdg-desktop-portal-gigas-core/screencast",
+]
+email = [
+    "xdg-desktop-portal-gigas-app/email",
+    "xdg-desktop-portal-gigas-core/email",
 ]
 
 [lints]

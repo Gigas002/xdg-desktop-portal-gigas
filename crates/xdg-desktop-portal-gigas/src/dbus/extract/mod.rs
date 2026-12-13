@@ -8,6 +8,7 @@
     feature = "access",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 use zbus::OwnedVariant;
 
@@ -32,12 +33,23 @@ pub fn extract_bool(key: &str, val: &OwnedVariant) -> Result<bool, String> {
     feature = "notification",
     feature = "access",
     feature = "inhibit",
+    feature = "email",
 ))]
 pub fn extract_string(key: &str, val: &OwnedVariant) -> Result<String, String> {
     let cloned = val
         .try_clone()
         .map_err(|err| format!("option '{key}': {err}"))?;
     String::try_from(cloned).map_err(|err| format!("option '{key}' expected string: {err}"))
+}
+
+/// Extracts a string-list (`as`) option from an `a{sv}` dictionary.
+#[cfg(feature = "email")]
+pub fn extract_strings(key: &str, val: &OwnedVariant) -> Result<Vec<String>, String> {
+    let cloned = val
+        .try_clone()
+        .map_err(|err| format!("option '{key}': {err}"))?;
+    <Vec<String>>::try_from(cloned)
+        .map_err(|err| format!("option '{key}' expected string list: {err}"))
 }
 
 /// Extracts a `u32` option from an `a{sv}` dictionary.

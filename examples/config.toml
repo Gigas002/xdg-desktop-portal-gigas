@@ -89,3 +89,9 @@ enabled = true
 script = "screencast.sh"
 
 [screencast.env]
+
+[email]
+enabled = true
+script = "email.sh"
+
+[email.env]

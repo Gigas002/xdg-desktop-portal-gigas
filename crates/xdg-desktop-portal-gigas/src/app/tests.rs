@@ -91,6 +91,10 @@ fn check_config_validates_configured_script() {
     {
         settings.inhibit.enabled = false;
     }
+    #[cfg(feature = "email")]
+    {
+        settings.email.enabled = false;
+    }
     #[cfg(feature = "screencast")]
     {
         settings.screencast.enabled = false;

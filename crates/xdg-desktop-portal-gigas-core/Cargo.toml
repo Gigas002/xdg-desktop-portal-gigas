@@ -21,6 +21,7 @@ default = [
     "settings",
     "inhibit",
     "screencast",
+    "email",
 ]
 filechooser = []
 screenshot = []
@@ -31,6 +32,7 @@ access = []
 settings = []
 inhibit = []
 screencast = []
+email = []
 
 [lints]
 workspace = true

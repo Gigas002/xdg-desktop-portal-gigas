@@ -6,6 +6,8 @@ pub mod access;
 pub mod active;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "email")]
+pub mod email;
 #[cfg(any(
     feature = "screenshot",
     feature = "appchooser",
@@ -14,6 +16,7 @@ pub mod appchooser;
     feature = "access",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 pub mod extract;
 #[cfg(feature = "filechooser")]
@@ -30,6 +33,7 @@ pub mod notification;
     feature = "access",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 pub mod request;
 #[cfg(any(
@@ -41,6 +45,7 @@ pub mod request;
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "email",
 ))]
 pub mod runner;
 #[cfg(feature = "screencast")]
@@ -66,6 +71,7 @@ use std::pin::Pin;
     feature = "settings",
     feature = "inhibit",
     feature = "screencast",
+    feature = "email",
 ))]
 use std::sync::Arc;
 
@@ -132,6 +138,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         feature = "access",
         feature = "settings",
         feature = "inhibit",
+        feature = "email",
     ))]
     let script_runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
 
@@ -214,6 +221,16 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
             PORTAL_OBJECT_PATH,
             settings::SettingsInterface::new(service),
         );
+    }
+
+    #[cfg(feature = "email")]
+    if settings.email.enabled {
+        use xdg_desktop_portal_gigas_app::EmailService;
+        let service = Arc::new(EmailService::new(
+            settings.email.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, email::EmailInterface::new(service));
     }
 
     #[cfg(any(feature = "inhibit", feature = "screencast"))]

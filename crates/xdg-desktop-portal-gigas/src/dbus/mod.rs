@@ -2,7 +2,7 @@
 
 #[cfg(feature = "access")]
 pub mod access;
-#[cfg(feature = "inhibit")]
+#[cfg(any(feature = "inhibit", feature = "screencast"))]
 pub mod active;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
@@ -13,6 +13,7 @@ pub mod appchooser;
     feature = "notification",
     feature = "access",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 pub mod extract;
 #[cfg(feature = "filechooser")]
@@ -28,6 +29,7 @@ pub mod notification;
     feature = "wallpaper",
     feature = "access",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 pub mod request;
 #[cfg(any(
@@ -41,10 +43,14 @@ pub mod request;
     feature = "inhibit",
 ))]
 pub mod runner;
+#[cfg(feature = "screencast")]
+pub mod screencast;
 #[cfg(feature = "screenshot")]
 pub mod screenshot;
 #[cfg(feature = "settings")]
 pub mod settings;
+#[cfg(feature = "screencast")]
+pub mod stream;
 #[cfg(feature = "wallpaper")]
 pub mod wallpaper;
 
@@ -59,6 +65,7 @@ use std::pin::Pin;
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 use std::sync::Arc;
 
@@ -209,8 +216,21 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         );
     }
 
-    #[cfg(feature = "inhibit")]
+    #[cfg(any(feature = "inhibit", feature = "screencast"))]
     let active_scripts = Arc::new(active::ActiveScripts::new());
+
+    #[cfg(feature = "screencast")]
+    if settings.screencast.enabled {
+        use xdg_desktop_portal_gigas_app::ScreenCastService;
+        let service = Arc::new(ScreenCastService::new(
+            settings.screencast.clone(),
+            stream::TokioStreamRunner::new(tokio::runtime::Handle::current()),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            screencast::ScreenCastInterface::new(service, Arc::clone(&active_scripts)),
+        );
+    }
 
     #[cfg(feature = "inhibit")]
     if settings.inhibit.enabled {
@@ -253,7 +273,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         }
     }
 
-    #[cfg(feature = "inhibit")]
+    #[cfg(any(feature = "inhibit", feature = "screencast"))]
     active_scripts.cancel_and_wait().await;
 
     drop(conn);

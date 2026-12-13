@@ -116,6 +116,7 @@ fn example_config_and_example_scripts_are_valid() {
         "notification.sh",
         "access.sh",
         "inhibit.sh",
+        "screencast.sh",
         "settings.sh",
     ];
     let presets = [
@@ -128,6 +129,7 @@ fn example_config_and_example_scripts_are_valid() {
         "notification-notred.sh",
         "access-tofi.sh",
         "inhibit-systemd.sh",
+        "screencast-waycast-tofi.sh",
     ];
 
     // Verify POSIX shell syntax of all shipped templates and presets.
@@ -212,6 +214,8 @@ enabled = false
 enabled = true
 color_scheme = "dark"
 [inhibit]
+enabled = false
+[screencast]
 enabled = false
 "#,
     )

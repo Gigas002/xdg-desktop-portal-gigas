@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `org.freedesktop.impl.portal.ScreenCast` (feature `screencast`): `screencast.sh` picks a
+  monitor, a region or a window and streams it (the first stdout line is the PipeWire node
+  id), with restore tokens, hidden or embedded cursor, and `Session.Close`; template
+  `examples/screencast.sh` and preset `screencast-waycast-tofi.sh` (waycast, wayshot,
+  waysip, tofi).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

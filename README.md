@@ -7,7 +7,7 @@ scripts.
 
 ## Supported portals
 
-Every portal interface is gated behind its own Cargo feature (all 8 enabled in `default`) and
+Every portal interface is gated behind its own Cargo feature (all enabled in `default`) and
 has an independent runtime `enabled = true | false` toggle in `config.toml`:
 
 | Portal interface | Cargo feature | Default script(s) | Included preset(s) |
@@ -20,6 +20,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | `org.freedesktop.impl.portal.Access` (`AccessDialog`) | `access` | `access.sh` | `access-tofi.sh` |
 | `org.freedesktop.impl.portal.Settings` (`ReadAll`, `Read`, `ReadOne`, `SettingChanged`) | `settings` | *(static TOML; optional `settings.sh`)* | *(configured directly in `config.toml`)* |
 | `org.freedesktop.impl.portal.Inhibit` (`Inhibit`, `CreateMonitor`, `QueryEndResponse`, `Session.Close`) | `inhibit` | `inhibit.sh` | `inhibit-systemd.sh` |
+| `org.freedesktop.impl.portal.ScreenCast` (`CreateSession`, `SelectSources`, `Start`, `Session.Close`; monitors, regions and windows; restore tokens) | `screencast` | `screencast.sh` | `screencast-waycast-tofi.sh` |
 
 ## Highlights
 
@@ -29,7 +30,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 - **Generic templates + ready-to-use presets**: copy generic templates from [`examples/`](examples/)
   or drop in ready-to-use scripts from [`examples/presets/`](examples/presets/) (`yazi` +
   `alacritty`, `wayshot` + `waysip`, `tofi`, `awww`/`hyprpaper` + `imgvwr`, `notred`,
-  `systemd-inhibit`).
+  `systemd-inhibit`, `waycast`).
 - **Drop-in `Settings` replacement for `xdg-desktop-portal-gtk`**: serves
   `org.freedesktop.appearance` (`color-scheme`, `accent-color`, `contrast`) and arbitrary
   custom namespaces (such as `org.gnome.desktop.interface`) directly from `config.toml` with
@@ -61,13 +62,12 @@ sed 's|@libexecdir@|/usr/local/libexec|g' data/xdg-desktop-portal-gigas.service.
 ```
 
 Configure `xdg-desktop-portal` in `~/.config/xdg-desktop-portal/portals.conf` to use `gigas`
-(for example, alongside `wlr` or `hyprland` for ScreenCast while dropping
-`xdg-desktop-portal-gtk`):
+for everything (dropping `xdg-desktop-portal-gtk`, and on Hyprland
+`xdg-desktop-portal-hyprland` too, once `screencast.sh` streams through waycast):
 
 ```ini
 [preferred]
 default=gigas
-org.freedesktop.impl.portal.ScreenCast=hyprland
 ```
 
 Or selectively route individual portals:
@@ -82,6 +82,7 @@ org.freedesktop.impl.portal.Notification=gigas
 org.freedesktop.impl.portal.Access=gigas
 org.freedesktop.impl.portal.Settings=gigas
 org.freedesktop.impl.portal.Inhibit=gigas
+org.freedesktop.impl.portal.ScreenCast=gigas
 ```
 
 Then restart the portal service:
@@ -101,7 +102,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | Key | Default | Meaning |
 | --- | ------- | ------- |
 | `log_level` | `"warn"` | Log verbosity: `error`, `warn`, `info`, `debug`, `trace` (`-l, --log-level`) |
-| `<portal>.enabled` | `true` | Enable or disable this portal interface at runtime (all 8 sections) |
+| `<portal>.enabled` | `true` | Enable or disable this portal interface at runtime (every portal section) |
 | `<portal>.env` | `{}` | Extra environment variables passed to that portal's script(s) |
 | `filechooser.script` | `"chooser.sh"` | FileChooser script filename or path (`~` supported) |
 | `filechooser.default_dir` | `"~"` | Fallback directory when suggested or last directory is unavailable |
@@ -121,6 +122,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `settings.namespaces.<ns>` | `{}` | Additional custom setting namespaces (strings, booleans, integers, floats) |
 | `settings.script` | *(unset)* | Optional dynamic override script (`settings.sh`) |
 | `inhibit.script` | `"inhibit.sh"` | Script held open for `Inhibit` until `Request.Close` |
+| `screencast.script` | `"screencast.sh"` | Script that picks and streams for `ScreenCast.Start`, held until `Session.Close` |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
 ignored.
@@ -166,6 +168,15 @@ exported with `XDP_GIGAS_*` contract variables taking precedence.
   `logout`, `user-switch`, `suspend`, `idle`), `XDP_GIGAS_FLAGS_BITS`, `XDP_GIGAS_REASON`,
   `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Stay running (prefer `exec`) until `Request.Close`
   terminates the process.
+- **ScreenCast (`screencast.sh`)**: runs at `Start` and receives `XDP_GIGAS_MODE=screencast`,
+  `XDP_GIGAS_TYPES` (`monitor`, `window` or `monitor,window`), `XDP_GIGAS_CURSOR`
+  (`hidden`|`embedded`), `XDP_GIGAS_PERSIST` (`0`|`1`|`2`), `XDP_GIGAS_RESTORE` (the restore
+  text it wrote last time, when the app restores), `XDP_GIGAS_OUT`, `XDP_GIGAS_APP_ID`,
+  `XDP_GIGAS_DEBUG`. Write `monitor <restore text>` or `window <restore text>` to
+  `$XDP_GIGAS_OUT` (a region is a monitor stream), then stream: the first stdout line is the
+  PipeWire node id (`exec waycast --pipewire ...`). `Session.Close` kills the script; its exit
+  closes the session. Exit 0 without a node id cancels. One stream per session; the cursor is
+  hidden or embedded (no metadata mode).
 
 See the commented templates in [`examples/`](examples/) and ready-to-use scripts in
 [`examples/presets/`](examples/presets/) for complete examples.
@@ -189,8 +200,8 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 
 ## Cargo features
 
-All 8 portal features (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
-`access`, `settings`, `inhibit`) are enabled in `default`. Build any subset with
+Every portal feature (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
+`access`, `settings`, `inhibit`, `screencast`) is enabled in `default`. Build any subset with
 `--no-default-features --features ...`, or build `--no-default-features` for the minimal
 daemon shell.
 

@@ -11,6 +11,7 @@
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 use std::collections::BTreeMap;
 use std::fmt;
@@ -23,6 +24,7 @@ use std::fmt;
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 use std::path::Path;
 use std::path::PathBuf;
@@ -38,6 +40,8 @@ use xdg_desktop_portal_gigas_app::FileChooserConfig;
 use xdg_desktop_portal_gigas_app::InhibitConfig;
 #[cfg(feature = "notification")]
 use xdg_desktop_portal_gigas_app::NotificationConfig;
+#[cfg(feature = "screencast")]
+use xdg_desktop_portal_gigas_app::ScreenCastConfig;
 #[cfg(feature = "screenshot")]
 use xdg_desktop_portal_gigas_app::ScreenshotConfig;
 #[cfg(feature = "settings")]
@@ -90,6 +94,10 @@ pub const DEFAULT_ACCESS_SCRIPT_NAME: &str = "access.sh";
 #[cfg(feature = "inhibit")]
 pub const DEFAULT_INHIBIT_SCRIPT_NAME: &str = "inhibit.sh";
 
+/// Default screencast script filename.
+#[cfg(feature = "screencast")]
+pub const DEFAULT_SCREENCAST_SCRIPT_NAME: &str = "screencast.sh";
+
 /// Resolved daemon log verbosity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LogLevel {
@@ -129,6 +137,7 @@ impl LogLevel {
         feature = "access",
         feature = "settings",
         feature = "inhibit",
+        feature = "screencast",
     ))]
     #[must_use]
     pub const fn is_debug_or_more(self) -> bool {
@@ -277,6 +286,9 @@ pub struct Settings {
     /// Resolved Inhibit portal configuration.
     #[cfg(feature = "inhibit")]
     pub inhibit: InhibitConfig,
+    /// Resolved ScreenCast portal configuration.
+    #[cfg(feature = "screencast")]
+    pub screencast: ScreenCastConfig,
 }
 
 impl Settings {
@@ -292,6 +304,7 @@ impl Settings {
             feature = "access",
             feature = "settings",
             feature = "inhibit",
+            feature = "screencast",
         )))]
         let _ = paths;
 
@@ -304,6 +317,7 @@ impl Settings {
             feature = "access",
             feature = "settings",
             feature = "inhibit",
+            feature = "screencast",
         ))]
         let script_dirs = default_script_dirs(paths);
 
@@ -385,7 +399,15 @@ impl Settings {
             inhibit: InhibitConfig {
                 enabled: true,
                 script: PathBuf::from(DEFAULT_INHIBIT_SCRIPT_NAME),
-                script_dirs,
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "screencast")]
+            screencast: ScreenCastConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_SCREENCAST_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
@@ -428,6 +450,10 @@ impl Settings {
         #[cfg(feature = "inhibit")]
         if self.inhibit.enabled {
             out.push("org.freedesktop.impl.portal.Inhibit");
+        }
+        #[cfg(feature = "screencast")]
+        if self.screencast.enabled {
+            out.push("org.freedesktop.impl.portal.ScreenCast");
         }
         out
     }
@@ -625,6 +651,19 @@ pub fn resolve(
                 settings.inhibit.extra_env = env;
             }
         }
+
+        #[cfg(feature = "screencast")]
+        if let Some(section) = cfg.screencast {
+            if let Some(enabled) = section.enabled {
+                settings.screencast.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.screencast.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.screencast.extra_env = env;
+            }
+        }
     }
 
     // CLI overrides config file.
@@ -650,6 +689,7 @@ pub fn resolve(
         feature = "access",
         feature = "settings",
         feature = "inhibit",
+        feature = "screencast",
     ))]
     let is_debug = settings.log_level.is_debug_or_more();
 
@@ -684,6 +724,10 @@ pub fn resolve(
     #[cfg(feature = "inhibit")]
     {
         settings.inhibit.debug = is_debug;
+    }
+    #[cfg(feature = "screencast")]
+    {
+        settings.screencast.debug = is_debug;
     }
 
     Ok(settings)
@@ -734,6 +778,7 @@ fn toml_to_setting_value(
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     let app_cfg = paths.app_config_dir();
@@ -750,6 +795,7 @@ fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 #[must_use]
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {

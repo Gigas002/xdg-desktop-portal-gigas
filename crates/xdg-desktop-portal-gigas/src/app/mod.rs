@@ -144,6 +144,16 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
+    #[cfg(feature = "screencast")]
+    {
+        let section = &settings.screencast;
+        writeln!(out)?;
+        writeln!(out, "[screencast]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "screencast", &section.extra_env)?;
+    }
+
     Ok(())
 }
 
@@ -240,6 +250,16 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "inhibit: disabled")?;
     }
 
+    #[cfg(feature = "screencast")]
+    if settings.screencast.enabled {
+        use xdg_desktop_portal_gigas_app::ScreenCastService;
+        let service = ScreenCastService::new(settings.screencast.clone(), ());
+        let resolved = service.validate_script()?;
+        writeln!(out, "screencast.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "screencast: disabled")?;
+    }
+
     Ok(())
 }
 
@@ -274,6 +294,7 @@ fn format_paths(paths: &[std::path::PathBuf]) -> String {
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 fn print_extra_env(
     out: &mut impl Write,

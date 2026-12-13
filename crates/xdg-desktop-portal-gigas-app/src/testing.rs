@@ -8,6 +8,7 @@
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
 ))]
 pub fn make_executable_script(
     dir: &std::path::Path,

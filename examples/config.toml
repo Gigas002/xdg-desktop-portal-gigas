@@ -83,3 +83,9 @@ enabled = true
 script = "inhibit.sh"
 
 [inhibit.env]
+
+[screencast]
+enabled = true
+script = "screencast.sh"
+
+[screencast.env]

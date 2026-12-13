@@ -17,6 +17,8 @@ pub mod inhibit;
 pub mod notification;
 pub mod resolver;
 pub mod runner;
+#[cfg(feature = "screencast")]
+pub mod screencast;
 #[cfg(feature = "screenshot")]
 pub mod screenshot;
 #[cfg(feature = "settings")]
@@ -41,6 +43,11 @@ pub use notification::{NotificationConfig, NotificationService};
 pub use resolver::resolve_script;
 pub use runner::{
     MAX_CAPTURED_STDERR_BYTES, MAX_SCRIPT_OUTPUT_BYTES, RunOutcome, ScriptRunner, StdScriptRunner,
+};
+#[cfg(feature = "screencast")]
+pub use screencast::{
+    ScreenCastConfig, ScreenCastResult, ScreenCastService, ScreenCastStarted, StreamRunner,
+    StreamStart,
 };
 #[cfg(feature = "screenshot")]
 pub use screenshot::{PickColorResult, ScreenshotConfig, ScreenshotResult, ScreenshotService};

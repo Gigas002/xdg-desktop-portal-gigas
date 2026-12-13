@@ -26,6 +26,7 @@ default = [
     "access",
     "settings",
     "inhibit",
+    "screencast",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
@@ -64,6 +65,10 @@ settings = [
 inhibit = [
     "xdg-desktop-portal-gigas-core/inhibit",
     "dep:tracing",
+]
+screencast = [
+    "xdg-desktop-portal-gigas-core/screencast",
+    "dep:tempfile",
 ]
 
 [lints]

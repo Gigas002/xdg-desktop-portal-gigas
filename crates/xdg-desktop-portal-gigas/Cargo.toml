@@ -33,6 +33,7 @@ default = [
     "access",
     "settings",
     "inhibit",
+    "screencast",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-app/filechooser",
@@ -65,6 +66,10 @@ settings = [
 inhibit = [
     "xdg-desktop-portal-gigas-app/inhibit",
     "xdg-desktop-portal-gigas-core/inhibit",
+]
+screencast = [
+    "xdg-desktop-portal-gigas-app/screencast",
+    "xdg-desktop-portal-gigas-core/screencast",
 ]
 
 [lints]

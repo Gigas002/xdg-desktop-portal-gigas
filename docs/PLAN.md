@@ -256,7 +256,7 @@ Script contracts (each also in the README's "Script contracts"):
 
 - [x] 6.1 Shared tracker of long-running scripts: `Inhibit`'s `ActiveInhibits` becomes a
   tracker both `Inhibit` and `ScreenCast` use, so shutdown stops every held script.
-- [ ] 6.2 ScreenCast: `-core` (source types, cursor modes, restore data, invocation, the
+- [x] 6.2 ScreenCast: `-core` (source types, cursor modes, restore data, invocation, the
   node-id and selection parsers), `-app` (`ScreenCastService` over a `StreamRunner` port
   that keeps the script running after its first stdout line), binary (`ScreenCast` v5 +
   per-session `Session` objects, `Closed` when the script ends), config, templates and the
@@ -290,3 +290,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 4.2 Hardening, docs, and audit (`da61567`, `9c063ca`, `904684f`, `f438e62`): updated root/crate READMEs and `CHANGELOG.md`, verified release binary (`4.0 MB`, `1.12 ms` `--print-config`), fixed 3 audit findings (bounded file reads, 200-byte filename cap avoiding `ENAMETOOLONG`, `--print-config` escaping), recorded coverage (`72.33%` lines), and wrote `docs/AUDIT.md`.
 - [x] 5.1 Modular portal suite: added `Screenshot` (`Screenshot` + `PickColor`), `AppChooser`, `Wallpaper`, `Notification`, `Access`, `Settings`, and `Inhibit` (+ `Session`) across `-core`, `-app`, and binary crate with per-portal Cargo features, runtime `enabled` toggles, generic `examples/*.sh` templates, and Gigas-stack `examples/presets/*.sh` presets.
 - [x] 6.1 Shared tracker of long-running scripts: `dbus/active` (`ActiveScripts`, from `Inhibit`'s `ActiveInhibits`), unit-tested; `ScreenCast` registers its scripts there too.
+- [x] 6.2 ScreenCast: core, `-app` `StreamRunner` port, binary `dbus/stream` + `dbus/screencast`, config, template and Hyprland preset; unit + private-bus tests.

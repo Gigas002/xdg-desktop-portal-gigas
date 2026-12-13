@@ -1032,3 +1032,266 @@ text-scaling-factor = 1.25
         });
     }
 }
+
+#[cfg(feature = "screencast")]
+mod screencast_dbus {
+    use std::collections::HashMap;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use zbus::{OwnedObjectPath, OwnedVariant, Proxy, Variant};
+
+    use super::*;
+
+    const SCREENCAST_IFACE: &str = "org.freedesktop.impl.portal.ScreenCast";
+    const SESSION_IFACE: &str = "org.freedesktop.impl.portal.Session";
+    const DESKTOP_PATH: &str = "/org/freedesktop/portal/desktop";
+
+    type Results = HashMap<String, OwnedVariant>;
+
+    fn ov<T: Into<Variant<'static>>>(v: T) -> OwnedVariant {
+        v.into().try_into_owned().expect("owned variant")
+    }
+
+    fn path(p: &str) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(p).expect("object path")
+    }
+
+    /// A private bus, a portal reading `screencast.sh` from a scratch HOME, and a client.
+    struct Harness {
+        bus: PrivateBus,
+        home: TempDir,
+        conn: Connection,
+        changes: NameOwnerChangedStream,
+        portal: PortalGuard,
+    }
+
+    impl Harness {
+        async fn start(script: &str) -> Self {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+            let script_path = app_cfg.join("screencast.sh");
+            fs::write(&script_path, script).expect("write script");
+            fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+            let portal = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+            Self {
+                bus,
+                home,
+                conn,
+                changes,
+                portal,
+            }
+        }
+
+        async fn screencast(&self) -> Proxy<'static> {
+            Proxy::new(&self.conn, BUS_NAME, DESKTOP_PATH, SCREENCAST_IFACE)
+                .await
+                .expect("screencast proxy")
+        }
+
+        async fn session(&self, session: &str) -> Proxy<'static> {
+            Proxy::new(&self.conn, BUS_NAME, session.to_owned(), SESSION_IFACE)
+                .await
+                .expect("session proxy")
+        }
+
+        /// CreateSession + SelectSources + Start; returns Start's response and results.
+        async fn cast(&self, session: &str, select: Results) -> (u32, Results) {
+            let sc = self.screencast().await;
+            let (code, _): (u32, Results) = sc
+                .call(
+                    "CreateSession",
+                    &(path("/r/1"), path(session), "org.test.App", Results::new()),
+                )
+                .await
+                .expect("CreateSession");
+            assert_eq!(code, 0);
+            let (code, _): (u32, Results) = sc
+                .call(
+                    "SelectSources",
+                    &(path("/r/2"), path(session), "org.test.App", select),
+                )
+                .await
+                .expect("SelectSources");
+            assert_eq!(code, 0);
+            sc.call(
+                "Start",
+                &(
+                    path("/r/3"),
+                    path(session),
+                    "org.test.App",
+                    "",
+                    Results::new(),
+                ),
+            )
+            .await
+            .expect("Start")
+        }
+    }
+
+    fn streaming_script(home: &Path) -> String {
+        format!(
+            "#!/bin/sh\nset -eu\n\
+             env | grep '^XDP_GIGAS_' > '{env}'\n\
+             printf 'window toplevel abc\\n' > \"$XDP_GIGAS_OUT\"\n\
+             echo $$ > '{pid}.tmp'\nmv '{pid}.tmp' '{pid}'\n\
+             echo 77\nexec sleep 60\n",
+            env = home.join("env").display(),
+            pid = home.join("pid").display(),
+        )
+    }
+
+    fn pid_alive(home: &Path) -> bool {
+        let pid = fs::read_to_string(home.join("pid")).expect("pid file");
+        Path::new(&format!("/proc/{}", pid.trim())).exists()
+    }
+
+    fn run(test: impl std::future::Future<Output = ()>) {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime")
+            .block_on(test);
+    }
+
+    #[test]
+    fn the_portal_offers_monitors_windows_and_both_cursor_modes() {
+        run(async {
+            let h = Harness::start("#!/bin/sh\n").await;
+            let sc = h.screencast().await;
+            let types: u32 = sc.get_property("AvailableSourceTypes").await.unwrap();
+            let cursors: u32 = sc.get_property("AvailableCursorModes").await.unwrap();
+            let version: u32 = sc.get_property("version").await.unwrap();
+            assert_eq!((types, cursors, version), (3, 3, 5));
+        });
+    }
+
+    #[test]
+    fn start_gives_the_script_s_stream_and_restore_data_and_close_stops_it() {
+        run(async {
+            let home = tempfile::tempdir().expect("tempdir");
+            let h = Harness::start(&streaming_script(home.path())).await;
+            let mut select = Results::new();
+            select.insert("types".into(), ov(3u32));
+            select.insert("cursor_mode".into(), ov(2u32));
+            select.insert("persist_mode".into(), ov(2u32));
+            select.insert(
+                "restore_data".into(),
+                ov((
+                    "xdg-desktop-portal-gigas".to_owned(),
+                    1u32,
+                    Variant::from("output DP-1".to_owned()),
+                )),
+            );
+            let session = "/org/freedesktop/portal/desktop/session/1/s1";
+            let (code, results) = h.cast(session, select).await;
+            assert_eq!(code, 0, "{results:?}");
+
+            let streams = format!("{:?}", results["streams"]);
+            assert!(streams.contains("U32(77)"), "{streams}");
+            assert!(
+                streams.contains("\"source_type\"") && streams.contains("U32(2)"),
+                "{streams}"
+            );
+            let restore = format!("{:?}", results["restore_data"]);
+            assert!(restore.contains("toplevel abc"), "{restore}");
+            assert_eq!(
+                u32::try_from(results["persist_mode"].try_clone().unwrap()),
+                Ok(2)
+            );
+
+            let env = fs::read_to_string(home.path().join("env")).expect("env");
+            assert!(env.contains("XDP_GIGAS_RESTORE=output DP-1"), "{env}");
+            assert!(env.contains("XDP_GIGAS_CURSOR=embedded"), "{env}");
+            assert!(env.contains("XDP_GIGAS_TYPES=monitor,window"), "{env}");
+            assert!(pid_alive(home.path()), "the script streams after Start");
+
+            h.session(session)
+                .await
+                .call::<_, _, ()>("Close", &())
+                .await
+                .expect("Session.Close");
+            while pid_alive(home.path()) {
+                tokio::task::yield_now().await;
+            }
+        });
+    }
+
+    #[test]
+    fn a_script_that_stops_streaming_closes_the_session() {
+        run(async {
+            let h = Harness::start(
+                "#!/bin/sh\nprintf 'monitor output DP-1\\n' > \"$XDP_GIGAS_OUT\"\necho 5\n",
+            )
+            .await;
+            let session = "/org/freedesktop/portal/desktop/session/1/s2";
+            // Watch for Closed before Start: the script may end before Start returns.
+            let session_proxy = h.session(session).await;
+            let mut closed = session_proxy
+                .receive_signal("Closed")
+                .await
+                .expect("watch Closed");
+            let (code, results) = h.cast(session, Results::new()).await;
+            assert_eq!(code, 0);
+            assert!(
+                !results.contains_key("restore_data"),
+                "no persist_mode, no restore"
+            );
+            let next = poll_fn(|cx| Pin::new(&mut closed).poll_next(cx)).await;
+            assert!(next.is_some(), "Session.Closed arrives");
+            let gone = h
+                .session(session)
+                .await
+                .call::<_, _, ()>("Close", &())
+                .await;
+            assert!(gone.is_err(), "the session object is removed");
+        });
+    }
+
+    #[test]
+    fn a_script_that_picks_nothing_cancels_and_a_failing_one_fails() {
+        run(async {
+            let h = Harness::start("#!/bin/sh\nexit 0\n").await;
+            let (code, _) = h.cast("/s/cancel", Results::new()).await;
+            assert_eq!(code, 1);
+        });
+        run(async {
+            let h = Harness::start("#!/bin/sh\necho oops >&2\nexit 4\n").await;
+            let (code, _) = h.cast("/s/fail", Results::new()).await;
+            assert_eq!(code, 2);
+        });
+    }
+
+    #[test]
+    fn replacing_the_daemon_stops_a_running_screencast() {
+        run(async {
+            let home = tempfile::tempdir().expect("tempdir");
+            let mut h = Harness::start(&streaming_script(home.path())).await;
+            let mut select = Results::new();
+            select.insert("types".into(), ov(2u32));
+            let (code, _) = h.cast("/s/replace", select).await;
+            assert_eq!(code, 0);
+            assert!(pid_alive(home.path()));
+
+            let _second =
+                PortalGuard::spawn(h.home.path(), &h.bus.address, &["--no-config", "--replace"]);
+            wait_for_owner_change(&mut h.changes, BUS_NAME).await;
+            let status = h.portal.0.wait().expect("wait for the replaced daemon");
+            assert!(status.success(), "{status:?}");
+            assert!(!pid_alive(home.path()), "the screencast script is stopped");
+        });
+    }
+}

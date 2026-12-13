@@ -20,6 +20,7 @@ default = [
     "access",
     "settings",
     "inhibit",
+    "screencast",
 ]
 filechooser = []
 screenshot = []
@@ -29,6 +30,7 @@ notification = []
 access = []
 settings = []
 inhibit = []
+screencast = []
 
 [lints]
 workspace = true

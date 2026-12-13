@@ -132,6 +132,9 @@ text-scaling-factor = 1
 
 [inhibit]
 script = "my-inhibit.sh"
+
+[screencast]
+script = "my-screencast.sh"
 "##,
         Path::new("all.toml"),
     )

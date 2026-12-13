@@ -31,6 +31,8 @@ pub struct FileConfig {
     pub settings: Option<SettingsFileConfig>,
     /// Optional `[inhibit]` section.
     pub inhibit: Option<InhibitFileConfig>,
+    /// Optional `[screencast]` section.
+    pub screencast: Option<ScreenCastFileConfig>,
 }
 
 /// Raw `[filechooser]` TOML section.
@@ -144,6 +146,18 @@ pub struct InhibitFileConfig {
     /// Whether this portal is active at runtime (default `true`).
     pub enabled: Option<bool>,
     /// Script name or path (default `"inhibit.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[screencast]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenCastFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"screencast.sh"`).
     pub script: Option<String>,
     /// Extra environment variables passed to the script.
     pub env: Option<BTreeMap<String, String>>,

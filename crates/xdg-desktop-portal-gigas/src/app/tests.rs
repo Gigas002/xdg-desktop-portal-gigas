@@ -91,6 +91,10 @@ fn check_config_validates_configured_script() {
     {
         settings.inhibit.enabled = false;
     }
+    #[cfg(feature = "screencast")]
+    {
+        settings.screencast.enabled = false;
+    }
     let mut buf = Vec::new();
     // Missing script fails.
     assert!(matches!(run(&settings, &mut buf), Err(CliError::App(_))));

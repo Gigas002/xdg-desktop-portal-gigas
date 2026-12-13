@@ -135,7 +135,14 @@ impl DynamicLauncherInterface {
                     "name".into(),
                     Variant::from(chosen).try_into_owned().map_err(failed)?,
                 );
-                results.insert("icon".into(), icon_v);
+                // The frontend reads `icon` as a `v` holding the serialized icon (as
+                // xdg-desktop-portal-gtk's `g_variant_new_variant`): one level more than a{sv}.
+                results.insert(
+                    "icon".into(),
+                    Variant::Variant(Box::new(Variant::from(icon_v)))
+                        .try_into_owned()
+                        .map_err(failed)?,
+                );
                 Ok((PortalResponse::Success.as_u32(), results))
             }
             Ok(Ok(None)) => Ok((PortalResponse::Cancelled.as_u32(), Results::new())),

@@ -1769,7 +1769,13 @@ printf 'id=u\nname=%s\nimage=/home/u/.face\n' \"$XDP_GIGAS_REASON\" > \"$XDP_GIG
                     String::try_from(results["name"].try_clone().unwrap()).unwrap(),
                     "Mail webapp 5"
                 );
-                assert_eq!(results["icon"], icon());
+                // Regression: the frontend rejects an `icon` that isn't a variant holding
+                // the serialized icon ("Expected type 'v' for option 'icon', got '(sv)'").
+                assert_eq!(
+                    *results["icon"],
+                    Variant::Variant(Box::new(Variant::from(icon()))),
+                    "icon comes back as a variant holding the serialized icon"
+                );
 
                 let (code, _): (u32, Results) = launcher
                     .call(

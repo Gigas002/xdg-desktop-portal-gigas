@@ -25,6 +25,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | `org.freedesktop.impl.portal.Account` (`GetUserInformation`) | `account` | `account.sh` | `account-tofi.sh` |
 | `org.freedesktop.impl.portal.Print` (`PreparePrint`, `Print`) | `print` | `print.sh` | `print-lp.sh` |
 | `org.freedesktop.impl.portal.Background` (`GetAppState`, `NotifyBackground`, `EnableAutostart`) | `background` | `background.sh` | `background-hyprland.sh` |
+| `org.freedesktop.impl.portal.DynamicLauncher` (`PrepareInstall`, `RequestInstallToken`) | `dynamiclauncher` | `dynamiclauncher.sh` | `dynamiclauncher-tofi.sh` |
 | `org.freedesktop.impl.portal.Lockdown` (the seven `disable-*` properties) | `lockdown` | *(static TOML)* | *(configured directly in `config.toml`)* |
 
 ## Highlights
@@ -92,6 +93,7 @@ org.freedesktop.impl.portal.Email=gigas
 org.freedesktop.impl.portal.Account=gigas
 org.freedesktop.impl.portal.Print=gigas
 org.freedesktop.impl.portal.Background=gigas
+org.freedesktop.impl.portal.DynamicLauncher=gigas
 org.freedesktop.impl.portal.Lockdown=gigas
 ```
 
@@ -137,6 +139,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `account.script` | `"account.sh"` | Script that answers `GetUserInformation` |
 | `print.script` | `"print.sh"` | Script that picks print settings (`PreparePrint`) and prints (`Print`) |
 | `background.script` | `"background.sh"` | Script that lists app states, asks about background apps and manages autostart |
+| `dynamiclauncher.script` | `"dynamiclauncher.sh"` | Script that confirms a new launcher (`PrepareInstall`) and decides on install tokens |
 | `lockdown.disable_printing`, `lockdown.disable_save_to_disk`, `lockdown.disable_application_handlers`, `lockdown.disable_location`, `lockdown.disable_camera`, `lockdown.disable_microphone`, `lockdown.disable_sound_output` | `false` | What `Lockdown` reports as disabled (its `disable-*` properties); read at startup |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
@@ -216,6 +219,14 @@ exported with `XDP_GIGAS_*` contract variables taking precedence.
   `notify`, write `allow`, `forbid` or `allow-once` (nothing is `allow-once`); on `autostart`,
   add or remove the entry. `RunningApplicationsChanged` is never emitted: the frontend polls
   `GetAppState`.
+- **DynamicLauncher (`dynamiclauncher.sh`)**: receives `XDP_GIGAS_MODE` (`prepare`|`token`),
+  `XDP_GIGAS_APP_ID`, `XDP_GIGAS_OUT`, `XDP_GIGAS_DEBUG`; on `prepare` also `XDP_GIGAS_NAME` (the
+  suggested name), `XDP_GIGAS_LAUNCHER_TYPE` (`application`|`webapp`), `XDP_GIGAS_TARGET` (a web
+  app's URI), `XDP_GIGAS_EDITABLE_NAME` (`1`|`0`) and `XDP_GIGAS_ICON_FILE` (the icon's bytes, when
+  the icon is an image). On `prepare`, write the launcher's name to confirm (nothing cancels; a
+  name the app doesn't let change stays the suggested one); the portal writes the `.desktop`
+  file and icon itself. On `token`, write `allow` to let the app install launchers without
+  asking; anything else, or a failure, denies it.
 
 See the commented templates in [`examples/`](examples/) and ready-to-use scripts in
 [`examples/presets/`](examples/presets/) for complete examples.
@@ -240,7 +251,7 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 ## Cargo features
 
 Every portal feature (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
-`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background`, `lockdown`) is enabled in `default`. Build any subset with
+`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background`, `dynamiclauncher`, `lockdown`) is enabled in `default`. Build any subset with
 `--no-default-features --features ...`, or build `--no-default-features` for the minimal
 daemon shell.
 

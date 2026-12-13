@@ -289,7 +289,7 @@ Script contract (also in the README's "Script contracts"):
   `allow` to give that app an install token (anything else denies it).
 
 - [x] 7.1 Lockdown: the seven `disable-*` properties from `[lockdown]`, across the crates.
-- [ ] 7.2 DynamicLauncher (`PrepareInstall`, `RequestInstallToken`,
+- [x] 7.2 DynamicLauncher (`PrepareInstall`, `RequestInstallToken`,
   `SupportedLauncherTypes`), template and `dynamiclauncher-tofi.sh` preset.
 - [ ] 7.3 Live check on Hyprland: the presets with the real tools, through the user's
   session's `xdg-desktop-portal`.
@@ -322,3 +322,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 6.5 Print: `PreparePrint` (settings + one-use token bound to the app) and `Print` (document fd copied to a temp file) across the three crates, `print.sh` template and `print-lp.sh` preset; unit + private-bus tests (a real fd).
 - [x] 6.6 Background: `GetAppState`, `NotifyBackground`, `EnableAutostart` across the three crates (no `RunningApplicationsChanged`: nothing watches the compositor), `background.sh` template and `background-hyprland.sh` preset; unit + private-bus tests.
 - [x] 7.1 Lockdown: `LockdownSwitches` (core), `LockdownConfig` (app), the seven writable `disable-*` properties (binary; a write stays in memory) from `[lockdown]`; unit + private-bus tests.
+- [x] 7.2 DynamicLauncher: `PrepareInstall` (a `GBytesIcon`'s bytes handed to the script as a file, the icon returned unchanged), `RequestInstallToken` (denied unless the script writes `allow`), `SupportedLauncherTypes` 3, version 1, across the crates; template and `dynamiclauncher-tofi.sh` preset; unit + private-bus tests. Also: the app crate's `make_executable_script` test helper now builds with `account`, `print` and `background` alone, and the bus-test harness allows the helpers a single portal leaves unused.

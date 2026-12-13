@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 - `org.freedesktop.impl.portal.Lockdown` (feature `lockdown`): the seven `disable-*`
   properties from a static `[lockdown]` section in `config.toml` (nothing locked by
   default).
+- `org.freedesktop.impl.portal.DynamicLauncher` (feature `dynamiclauncher`):
+  `PrepareInstall` confirms a launcher through `dynamiclauncher.sh`, which also decides per
+  app on `RequestInstallToken`; template `examples/dynamiclauncher.sh` and preset
+  `dynamiclauncher-tofi.sh` (tokens only for `XDP_GIGAS_TRUSTED_APPS`).
 
 ## [0.3.0] - 2026-12-13
 

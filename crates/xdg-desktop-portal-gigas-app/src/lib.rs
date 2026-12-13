@@ -12,6 +12,8 @@ pub mod appchooser;
 #[cfg(feature = "background")]
 pub mod background;
 pub mod cancel;
+#[cfg(feature = "dynamiclauncher")]
+pub mod dynamiclauncher;
 #[cfg(feature = "email")]
 pub mod email;
 pub mod error;
@@ -47,6 +49,8 @@ pub use appchooser::{AppChooserConfig, AppChooserResult, AppChooserService};
 #[cfg(feature = "background")]
 pub use background::{BackgroundConfig, BackgroundService};
 pub use cancel::CancelToken;
+#[cfg(feature = "dynamiclauncher")]
+pub use dynamiclauncher::{DynamicLauncherConfig, DynamicLauncherService};
 #[cfg(feature = "email")]
 pub use email::{EmailConfig, EmailService};
 pub use error::AppError;

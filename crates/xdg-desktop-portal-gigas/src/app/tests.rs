@@ -111,6 +111,10 @@ fn check_config_validates_configured_script() {
     {
         settings.screencast.enabled = false;
     }
+    #[cfg(feature = "dynamiclauncher")]
+    {
+        settings.dynamiclauncher.enabled = false;
+    }
     let mut buf = Vec::new();
     // Missing script fails.
     assert!(matches!(run(&settings, &mut buf), Err(CliError::App(_))));

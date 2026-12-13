@@ -10,6 +10,8 @@ pub mod account;
 pub mod appchooser;
 #[cfg(feature = "background")]
 pub mod background;
+#[cfg(feature = "dynamiclauncher")]
+pub mod dynamiclauncher;
 #[cfg(feature = "email")]
 pub mod email;
 pub mod error;

@@ -43,6 +43,8 @@ pub struct FileConfig {
     pub screencast: Option<ScreenCastFileConfig>,
     /// Optional `[lockdown]` section.
     pub lockdown: Option<LockdownFileConfig>,
+    /// Optional `[dynamiclauncher]` section.
+    pub dynamiclauncher: Option<DynamicLauncherFileConfig>,
 }
 
 /// Raw `[filechooser]` TOML section.
@@ -216,6 +218,18 @@ pub struct BackgroundFileConfig {
     /// Whether this portal is active at runtime (default `true`).
     pub enabled: Option<bool>,
     /// Script name or path (default `"background.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[dynamiclauncher]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicLauncherFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"dynamiclauncher.sh"`).
     pub script: Option<String>,
     /// Extra environment variables passed to the script.
     pub env: Option<BTreeMap<String, String>>,

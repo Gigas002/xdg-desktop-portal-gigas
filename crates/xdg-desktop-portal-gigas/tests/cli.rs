@@ -122,6 +122,7 @@ fn example_config_and_example_scripts_are_valid() {
         "email.sh",
         "screencast.sh",
         "settings.sh",
+        "dynamiclauncher.sh",
     ];
     let presets = [
         "filechooser-yazi-alacritty.sh",
@@ -138,6 +139,7 @@ fn example_config_and_example_scripts_are_valid() {
         "print-lp.sh",
         "account-tofi.sh",
         "email-xdg-email.sh",
+        "dynamiclauncher-tofi.sh",
     ];
 
     // Verify POSIX shell syntax of all shipped templates and presets.
@@ -234,6 +236,8 @@ enabled = false
 [screencast]
 enabled = false
 [lockdown]
+enabled = false
+[dynamiclauncher]
 enabled = false
 "#,
     )

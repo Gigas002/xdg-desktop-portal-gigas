@@ -165,6 +165,16 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "background", &section.extra_env)?;
     }
 
+    #[cfg(feature = "dynamiclauncher")]
+    {
+        let section = &settings.dynamiclauncher;
+        writeln!(out)?;
+        writeln!(out, "[dynamiclauncher]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "dynamiclauncher", &section.extra_env)?;
+    }
+
     #[cfg(feature = "print")]
     {
         let section = &settings.print;
@@ -318,6 +328,17 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "background: disabled")?;
     }
 
+    #[cfg(feature = "dynamiclauncher")]
+    if settings.dynamiclauncher.enabled {
+        use xdg_desktop_portal_gigas_app::{DynamicLauncherService, StdScriptRunner};
+        let service =
+            DynamicLauncherService::new(settings.dynamiclauncher.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "dynamiclauncher.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "dynamiclauncher: disabled")?;
+    }
+
     #[cfg(feature = "print")]
     if settings.print.enabled {
         use xdg_desktop_portal_gigas_app::{PrintService, StdScriptRunner};
@@ -397,6 +418,7 @@ fn format_paths(paths: &[std::path::PathBuf]) -> String {
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 fn print_extra_env(
     out: &mut impl Write,

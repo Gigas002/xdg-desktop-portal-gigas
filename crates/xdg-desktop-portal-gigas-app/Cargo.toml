@@ -32,6 +32,7 @@ default = [
     "print",
     "background",
     "lockdown",
+    "dynamiclauncher",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
@@ -89,6 +90,10 @@ print = [
 ]
 background = [
     "xdg-desktop-portal-gigas-core/background",
+    "dep:tempfile",
+]
+dynamiclauncher = [
+    "xdg-desktop-portal-gigas-core/dynamiclauncher",
     "dep:tempfile",
 ]
 lockdown = [

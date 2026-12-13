@@ -123,3 +123,9 @@ disable_location = false
 disable_camera = false
 disable_microphone = false
 disable_sound_output = false
+
+[dynamiclauncher]
+enabled = true
+script = "dynamiclauncher.sh"
+
+[dynamiclauncher.env]

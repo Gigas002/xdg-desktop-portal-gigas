@@ -11,9 +11,8 @@ fi
 
 choices="${XDP_GIGAS_CHOICES_FILE:?XDP_GIGAS_CHOICES_FILE is required}"
 out="${XDP_GIGAS_OUT:?XDP_GIGAS_OUT is required}"
-prompt="${XDP_GIGAS_TITLE:-Open with}: "
 
-picked="$(tofi --mode dmenu --prompt-text "$prompt" < "$choices")" || {
+picked="$(tofi --mode dmenu < "$choices")" || {
     : > "$out"
     exit 0
 }

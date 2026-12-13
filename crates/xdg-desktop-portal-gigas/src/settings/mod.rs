@@ -16,6 +16,7 @@
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 use std::collections::BTreeMap;
 use std::fmt;
@@ -33,6 +34,7 @@ use std::fmt;
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 use std::path::Path;
 use std::path::PathBuf;
@@ -46,12 +48,16 @@ use xdg_desktop_portal_gigas_app::AccountConfig;
 use xdg_desktop_portal_gigas_app::AppChooserConfig;
 #[cfg(feature = "background")]
 use xdg_desktop_portal_gigas_app::BackgroundConfig;
+#[cfg(feature = "dynamiclauncher")]
+use xdg_desktop_portal_gigas_app::DynamicLauncherConfig;
 #[cfg(feature = "email")]
 use xdg_desktop_portal_gigas_app::EmailConfig;
 #[cfg(feature = "filechooser")]
 use xdg_desktop_portal_gigas_app::FileChooserConfig;
 #[cfg(feature = "inhibit")]
 use xdg_desktop_portal_gigas_app::InhibitConfig;
+#[cfg(feature = "lockdown")]
+use xdg_desktop_portal_gigas_app::LockdownConfig;
 #[cfg(feature = "notification")]
 use xdg_desktop_portal_gigas_app::NotificationConfig;
 #[cfg(feature = "print")]
@@ -130,6 +136,10 @@ pub const DEFAULT_PRINT_SCRIPT_NAME: &str = "print.sh";
 #[cfg(feature = "background")]
 pub const DEFAULT_BACKGROUND_SCRIPT_NAME: &str = "background.sh";
 
+/// Default dynamiclauncher script filename.
+#[cfg(feature = "dynamiclauncher")]
+pub const DEFAULT_DYNAMICLAUNCHER_SCRIPT_NAME: &str = "dynamiclauncher.sh";
+
 /// Resolved daemon log verbosity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LogLevel {
@@ -174,6 +184,7 @@ impl LogLevel {
         feature = "account",
         feature = "print",
         feature = "background",
+        feature = "dynamiclauncher",
     ))]
     #[must_use]
     pub const fn is_debug_or_more(self) -> bool {
@@ -325,6 +336,9 @@ pub struct Settings {
     /// Resolved Background portal configuration.
     #[cfg(feature = "background")]
     pub background: BackgroundConfig,
+    /// Resolved DynamicLauncher portal configuration.
+    #[cfg(feature = "dynamiclauncher")]
+    pub dynamiclauncher: DynamicLauncherConfig,
     /// Resolved Print portal configuration.
     #[cfg(feature = "print")]
     pub print: PrintConfig,
@@ -337,6 +351,9 @@ pub struct Settings {
     /// Resolved ScreenCast portal configuration.
     #[cfg(feature = "screencast")]
     pub screencast: ScreenCastConfig,
+    /// Resolved Lockdown portal configuration.
+    #[cfg(feature = "lockdown")]
+    pub lockdown: LockdownConfig,
 }
 
 impl Settings {
@@ -357,6 +374,7 @@ impl Settings {
             feature = "account",
             feature = "print",
             feature = "background",
+            feature = "dynamiclauncher",
         )))]
         let _ = paths;
 
@@ -374,6 +392,7 @@ impl Settings {
             feature = "account",
             feature = "print",
             feature = "background",
+            feature = "dynamiclauncher",
         ))]
         let script_dirs = default_script_dirs(paths);
 
@@ -467,6 +486,14 @@ impl Settings {
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
+            #[cfg(feature = "dynamiclauncher")]
+            dynamiclauncher: DynamicLauncherConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_DYNAMICLAUNCHER_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
             #[cfg(feature = "print")]
             print: PrintConfig {
                 enabled: true,
@@ -499,6 +526,8 @@ impl Settings {
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
+            #[cfg(feature = "lockdown")]
+            lockdown: LockdownConfig::default(),
         }
     }
 
@@ -543,6 +572,10 @@ impl Settings {
         if self.background.enabled {
             out.push("org.freedesktop.impl.portal.Background");
         }
+        #[cfg(feature = "dynamiclauncher")]
+        if self.dynamiclauncher.enabled {
+            out.push("org.freedesktop.impl.portal.DynamicLauncher");
+        }
         #[cfg(feature = "print")]
         if self.print.enabled {
             out.push("org.freedesktop.impl.portal.Print");
@@ -558,6 +591,10 @@ impl Settings {
         #[cfg(feature = "screencast")]
         if self.screencast.enabled {
             out.push("org.freedesktop.impl.portal.ScreenCast");
+        }
+        #[cfg(feature = "lockdown")]
+        if self.lockdown.enabled {
+            out.push("org.freedesktop.impl.portal.Lockdown");
         }
         out
     }
@@ -769,6 +806,19 @@ pub fn resolve(
             }
         }
 
+        #[cfg(feature = "dynamiclauncher")]
+        if let Some(section) = cfg.dynamiclauncher {
+            if let Some(enabled) = section.enabled {
+                settings.dynamiclauncher.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.dynamiclauncher.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.dynamiclauncher.extra_env = env;
+            }
+        }
+
         #[cfg(feature = "print")]
         if let Some(section) = cfg.print {
             if let Some(enabled) = section.enabled {
@@ -820,6 +870,29 @@ pub fn resolve(
                 settings.screencast.extra_env = env;
             }
         }
+
+        #[cfg(feature = "lockdown")]
+        if let Some(section) = cfg.lockdown {
+            let lockdown = &mut settings.lockdown;
+            let switches = &mut lockdown.switches;
+            for (value, target) in [
+                (section.enabled, &mut lockdown.enabled),
+                (section.disable_printing, &mut switches.printing),
+                (section.disable_save_to_disk, &mut switches.save_to_disk),
+                (
+                    section.disable_application_handlers,
+                    &mut switches.application_handlers,
+                ),
+                (section.disable_location, &mut switches.location),
+                (section.disable_camera, &mut switches.camera),
+                (section.disable_microphone, &mut switches.microphone),
+                (section.disable_sound_output, &mut switches.sound_output),
+            ] {
+                if let Some(value) = value {
+                    *target = value;
+                }
+            }
+        }
     }
 
     // CLI overrides config file.
@@ -850,6 +923,7 @@ pub fn resolve(
         feature = "account",
         feature = "print",
         feature = "background",
+        feature = "dynamiclauncher",
     ))]
     let is_debug = settings.log_level.is_debug_or_more();
 
@@ -888,6 +962,10 @@ pub fn resolve(
     #[cfg(feature = "background")]
     {
         settings.background.debug = is_debug;
+    }
+    #[cfg(feature = "dynamiclauncher")]
+    {
+        settings.dynamiclauncher.debug = is_debug;
     }
     #[cfg(feature = "print")]
     {
@@ -959,6 +1037,7 @@ fn toml_to_setting_value(
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     let app_cfg = paths.app_config_dir();
@@ -980,6 +1059,7 @@ fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 #[must_use]
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {

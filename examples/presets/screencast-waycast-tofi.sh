@@ -27,11 +27,11 @@ offers() {
 }
 
 has_output() {
-    wayshot -l | grep -qxF -- "$1"
+    wayshot --no-config -l | grep -qxF -- "$1"
 }
 
 has_window() {
-    wayshot --list-toplevels-json | jq -e --arg id "$1" 'any(.[]; .identifier == $id)' >/dev/null
+    wayshot --no-config --list-toplevels-json | jq -e --arg id "$1" 'any(.[]; .identifier == $id)' >/dev/null
 }
 
 # Streams "<kind> <restore text>", replacing this shell with waycast.
@@ -75,15 +75,15 @@ esac
 # The menu: one line per output, a region, and one per window.
 menu="$(
     if offers monitor; then
-        wayshot -l | sed 's/^/Monitor: /'
+        wayshot --no-config -l | sed 's/^/Monitor: /'
         printf 'Region…\n'
     fi
     if offers window; then
-        wayshot --list-toplevels-json |
+        wayshot --no-config --list-toplevels-json |
             jq -r '.[] | "Window: \(.app_id) — \(.title) [\(.identifier)]"'
     fi
 )"
-choice="$(printf '%s\n' "$menu" | tofi --mode dmenu --prompt-text "Share: ")" || choice=""
+choice="$(printf '%s\n' "$menu" | tofi --mode dmenu)" || choice=""
 
 case "$choice" in
 "Monitor: "*)

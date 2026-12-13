@@ -32,7 +32,9 @@ Modules:
   - [`account`](src/account/mod.rs): `AccountService`.
   - [`print`](src/print/mod.rs): `PrintService` (one-use tokens bound to the app, at most `MAX_PRINT_TOKENS`).
   - [`background`](src/background/mod.rs): `BackgroundService`.
+  - [`lockdown`](src/lockdown/mod.rs): `LockdownConfig` (static, no script).
+  - [`dynamiclauncher`](src/dynamiclauncher/mod.rs): `DynamicLauncherService` (the icon handed to the script as a file).
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background` (all enabled in `default`, forwarding matching features to
+`settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background`, `dynamiclauncher`, `lockdown` (all enabled in `default`, forwarding matching features to
 `xdg-desktop-portal-gigas-core`).

@@ -25,6 +25,8 @@ default = [
     "account",
     "print",
     "background",
+    "lockdown",
+    "dynamiclauncher",
 ]
 filechooser = []
 screenshot = []
@@ -39,6 +41,8 @@ email = []
 account = []
 print = []
 background = []
+dynamiclauncher = []
+lockdown = []
 
 [lints]
 workspace = true

@@ -41,6 +41,10 @@ pub struct FileConfig {
     pub email: Option<EmailFileConfig>,
     /// Optional `[screencast]` section.
     pub screencast: Option<ScreenCastFileConfig>,
+    /// Optional `[lockdown]` section.
+    pub lockdown: Option<LockdownFileConfig>,
+    /// Optional `[dynamiclauncher]` section.
+    pub dynamiclauncher: Option<DynamicLauncherFileConfig>,
 }
 
 /// Raw `[filechooser]` TOML section.
@@ -217,6 +221,40 @@ pub struct BackgroundFileConfig {
     pub script: Option<String>,
     /// Extra environment variables passed to the script.
     pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[dynamiclauncher]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicLauncherFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"dynamiclauncher.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[lockdown]` TOML section: what the Lockdown portal reports as disabled.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LockdownFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// `disable-printing` (default `false`).
+    pub disable_printing: Option<bool>,
+    /// `disable-save-to-disk` (default `false`).
+    pub disable_save_to_disk: Option<bool>,
+    /// `disable-application-handlers` (default `false`).
+    pub disable_application_handlers: Option<bool>,
+    /// `disable-location` (default `false`).
+    pub disable_location: Option<bool>,
+    /// `disable-camera` (default `false`).
+    pub disable_camera: Option<bool>,
+    /// `disable-microphone` (default `false`).
+    pub disable_microphone: Option<bool>,
+    /// `disable-sound-output` (default `false`).
+    pub disable_sound_output: Option<bool>,
 }
 
 /// Loads and deserializes the TOML configuration file according to CLI flags.

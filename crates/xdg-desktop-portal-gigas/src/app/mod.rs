@@ -144,6 +144,17 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
+    #[cfg(feature = "lockdown")]
+    {
+        let section = &settings.lockdown;
+        writeln!(out)?;
+        writeln!(out, "[lockdown]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        for (name, locked) in section.switches.named() {
+            writeln!(out, "{} = {locked}", name.replace('-', "_"))?;
+        }
+    }
+
     #[cfg(feature = "background")]
     {
         let section = &settings.background;
@@ -152,6 +163,16 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "enabled = {}", section.enabled)?;
         writeln!(out, "script = {:?}", section.script.display().to_string())?;
         print_extra_env(out, "background", &section.extra_env)?;
+    }
+
+    #[cfg(feature = "dynamiclauncher")]
+    {
+        let section = &settings.dynamiclauncher;
+        writeln!(out)?;
+        writeln!(out, "[dynamiclauncher]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "dynamiclauncher", &section.extra_env)?;
     }
 
     #[cfg(feature = "print")]
@@ -290,6 +311,13 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "inhibit: disabled")?;
     }
 
+    #[cfg(feature = "lockdown")]
+    if settings.lockdown.enabled {
+        writeln!(out, "lockdown: static")?;
+    } else {
+        writeln!(out, "lockdown: disabled")?;
+    }
+
     #[cfg(feature = "background")]
     if settings.background.enabled {
         use xdg_desktop_portal_gigas_app::{BackgroundService, StdScriptRunner};
@@ -298,6 +326,17 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "background.script: {}", resolved.display())?;
     } else {
         writeln!(out, "background: disabled")?;
+    }
+
+    #[cfg(feature = "dynamiclauncher")]
+    if settings.dynamiclauncher.enabled {
+        use xdg_desktop_portal_gigas_app::{DynamicLauncherService, StdScriptRunner};
+        let service =
+            DynamicLauncherService::new(settings.dynamiclauncher.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "dynamiclauncher.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "dynamiclauncher: disabled")?;
     }
 
     #[cfg(feature = "print")]
@@ -379,6 +418,7 @@ fn format_paths(paths: &[std::path::PathBuf]) -> String {
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 fn print_extra_env(
     out: &mut impl Write,

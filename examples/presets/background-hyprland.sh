@@ -28,11 +28,14 @@ app-state)
     ;;
 notify)
     name="${XDP_GIGAS_NAME:-${XDP_GIGAS_APP_ID:-An app}}"
-    choice="$(printf 'Allow\nAllow this time\nForbid\n' |
-        tofi --mode dmenu --prompt-text "$name runs in the background: ")" || choice=""
+    # tofi shows no per-call prompt, so each entry names the app.
+    allow="Allow $name in the background"
+    forbid="Forbid $name in the background"
+    choice="$(printf '%s\n%s\n%s\n' "$allow" "Allow $name in the background this time" "$forbid" |
+        tofi --mode dmenu)" || choice=""
     case "$choice" in
-    Allow) printf 'allow\n' > "$out" ;;
-    Forbid) printf 'forbid\n' > "$out" ;;
+    "$allow") printf 'allow\n' > "$out" ;;
+    "$forbid") printf 'forbid\n' > "$out" ;;
     *) printf 'allow-once\n' > "$out" ;;
     esac
     ;;

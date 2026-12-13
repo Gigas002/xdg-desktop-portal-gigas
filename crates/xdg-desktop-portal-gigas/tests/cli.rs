@@ -122,11 +122,12 @@ fn example_config_and_example_scripts_are_valid() {
         "email.sh",
         "screencast.sh",
         "settings.sh",
+        "dynamiclauncher.sh",
     ];
     let presets = [
         "filechooser-yazi-alacritty.sh",
         "screenshot-wayshot-waysip.sh",
-        "colorpicker-wayshot.sh",
+        "colorpicker-waypicker.sh",
         "appchooser-tofi.sh",
         "wallpaper-awww-imgvwr.sh",
         "wallpaper-hyprpaper-imgvwr.sh",
@@ -138,6 +139,7 @@ fn example_config_and_example_scripts_are_valid() {
         "print-lp.sh",
         "account-tofi.sh",
         "email-xdg-email.sh",
+        "dynamiclauncher-tofi.sh",
     ];
 
     // Verify POSIX shell syntax of all shipped templates and presets.
@@ -233,6 +235,10 @@ enabled = false
 enabled = false
 [screencast]
 enabled = false
+[lockdown]
+enabled = false
+[dynamiclauncher]
+enabled = false
 "#,
     )
     .expect("write config");
@@ -251,4 +257,100 @@ enabled = false
         "stderr: {}",
         String::from_utf8_lossy(&check.stderr)
     );
+}
+
+/// Regression: the presets used flags the tools no longer take, so their menus and
+/// pickers failed before showing: `--prompt-text` (tofi-rs, the `tofi` they target, takes
+/// prompts from its own config and theme only), `waysip --freeze` (moved to `wayfreeze`)
+/// and `wayshot --color` (moved to `waypicker`). And `wayshot` without `--no-config` read the
+/// user's own wayshot config, so an old or personal one broke the portal's screenshots.
+#[test]
+fn shipped_scripts_pass_only_flags_their_tools_accept() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut scripts: Vec<_> = fs::read_dir(&examples)
+        .expect("examples")
+        .chain(fs::read_dir(examples.join("presets")).expect("presets"))
+        .map(|entry| entry.expect("entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "sh"))
+        .collect();
+    scripts.sort();
+    assert!(scripts.len() > 20, "found {} scripts", scripts.len());
+    let rejected = [
+        ("tofi", "--prompt-text"),
+        ("tofi", "--require-match"),
+        ("tofi", "--placeholder-text"),
+        ("waysip", "--freeze"),
+        ("wayshot", "--color"),
+    ];
+    for script in scripts {
+        let text = fs::read_to_string(&script).expect("read script");
+        for line in text
+            .lines()
+            .filter(|line| !line.trim_start().starts_with('#'))
+        {
+            for (tool, flag) in rejected {
+                let calls_tool = line
+                    .split(|c: char| c.is_whitespace() || "|(\"$".contains(c))
+                    .any(|word| word == tool);
+                assert!(
+                    !(calls_tool && line.contains(flag)),
+                    "{} passes {flag} to {tool}, which no longer accepts it: {line}",
+                    script.display()
+                );
+            }
+            let calls_wayshot = line
+                .split(|c: char| c.is_whitespace() || "|(\\\"$".contains(c))
+                .any(|word| word == "wayshot");
+            assert!(
+                !calls_wayshot || line.contains("--no-config"),
+                "{} runs wayshot without --no-config: {line}",
+                script.display()
+            );
+        }
+    }
+}
+
+/// Regression: hyprpaper 0.8 rejects `preload` ("invalid hyprpaper request"), and the
+/// hyprpaper preset failed on it before setting the wallpaper.
+#[cfg(unix)]
+#[test]
+fn hyprpaper_preset_sets_the_wallpaper_when_preload_is_rejected() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let bin_dir = dir.path().join("bin");
+    fs::create_dir(&bin_dir).expect("bin dir");
+    let calls = dir.path().join("calls");
+    let hyprctl = bin_dir.join("hyprctl");
+    fs::write(
+        &hyprctl,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n\
+             [ \"$2\" = preload ] && {{ echo 'error: invalid hyprpaper request'; exit 1; }}\nexit 0\n",
+            calls.display()
+        ),
+    )
+    .expect("write hyprctl");
+    fs::set_permissions(&hyprctl, fs::Permissions::from_mode(0o755)).expect("chmod");
+    let out_file = dir.path().join("out");
+    let preset = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/presets/wallpaper-hyprpaper-imgvwr.sh");
+
+    let status = Command::new("sh")
+        .arg(&preset)
+        .env_clear()
+        .env("PATH", format!("{}:/usr/bin:/bin", bin_dir.display()))
+        .env("XDP_GIGAS_PATH", "/walls/sea.png")
+        .env("XDP_GIGAS_OUT", &out_file)
+        .env("XDP_GIGAS_SHOW_PREVIEW", "0")
+        .status()
+        .expect("run preset");
+
+    assert!(status.success(), "preset failed: {status}");
+    let calls = fs::read_to_string(&calls).expect("calls");
+    assert!(
+        calls
+            .lines()
+            .any(|l| l == "hyprpaper wallpaper ,/walls/sea.png"),
+        "calls: {calls}"
+    );
+    assert_eq!(fs::read_to_string(&out_file).expect("out"), "");
 }

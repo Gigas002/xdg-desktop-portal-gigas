@@ -3,7 +3,7 @@
 #
 # Copy to ~/.config/xdg-desktop-portal-gigas/colorpicker.sh, make it executable
 # (chmod +x), and edit it to invoke your color picker.
-# Ready-to-use preset: examples/presets/colorpicker-wayshot.sh
+# Ready-to-use preset: examples/presets/colorpicker-waypicker.sh
 #
 # Environment variables provided by xdg-desktop-portal-gigas:
 #   XDP_GIGAS_MODE    "pick-color"

@@ -10,6 +10,8 @@ pub mod active;
 pub mod appchooser;
 #[cfg(feature = "background")]
 pub mod background;
+#[cfg(feature = "dynamiclauncher")]
+pub mod dynamiclauncher;
 #[cfg(feature = "email")]
 pub mod email;
 #[cfg(any(
@@ -23,12 +25,15 @@ pub mod email;
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "dynamiclauncher",
 ))]
 pub mod extract;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
 #[cfg(feature = "inhibit")]
 pub mod inhibit;
+#[cfg(feature = "lockdown")]
+pub mod lockdown;
 #[cfg(feature = "notification")]
 pub mod notification;
 #[cfg(feature = "print")]
@@ -45,6 +50,7 @@ pub mod print;
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 pub mod request;
 #[cfg(any(
@@ -60,6 +66,7 @@ pub mod request;
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 pub mod runner;
 #[cfg(feature = "screencast")]
@@ -89,6 +96,7 @@ use std::pin::Pin;
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "dynamiclauncher",
 ))]
 use std::sync::Arc;
 
@@ -159,6 +167,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         feature = "account",
         feature = "print",
         feature = "background",
+        feature = "dynamiclauncher",
     ))]
     let script_runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
 
@@ -283,6 +292,27 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         builder = builder.serve_at(
             PORTAL_OBJECT_PATH,
             background::BackgroundInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "dynamiclauncher")]
+    if settings.dynamiclauncher.enabled {
+        use xdg_desktop_portal_gigas_app::DynamicLauncherService;
+        let service = Arc::new(DynamicLauncherService::new(
+            settings.dynamiclauncher.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            dynamiclauncher::DynamicLauncherInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "lockdown")]
+    if settings.lockdown.enabled {
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            lockdown::LockdownInterface::new(settings.lockdown.switches),
         );
     }
 

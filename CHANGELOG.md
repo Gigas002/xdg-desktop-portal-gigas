@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- `org.freedesktop.impl.portal.Lockdown` (feature `lockdown`): the seven `disable-*`
+  properties from a static `[lockdown]` section in `config.toml` (nothing locked by
+  default).
+- `org.freedesktop.impl.portal.DynamicLauncher` (feature `dynamiclauncher`):
+  `PrepareInstall` confirms a launcher through `dynamiclauncher.sh`, which also decides per
+  app on `RequestInstallToken`; template `examples/dynamiclauncher.sh` and preset
+  `dynamiclauncher-tofi.sh` (tokens only for `XDP_GIGAS_TRUSTED_APPS`).
+
+### Fixed
+
+- The tofi presets (access, account, appchooser, background, print, screencast, wallpaper)
+  no longer pass `--prompt-text`, which tofi-rs rejects, so they failed before showing a
+  menu; each menu entry now says what it asks.
+- The screenshot preset froze the screen with `waysip --freeze` and the color picker read
+  the pixel with `wayshot --color`; both flags left those tools when they were split, so
+  both presets cancelled at once. They now use `wayfreeze -- waysip -d` and
+  `waysip -p | waypicker -f hex`; `colorpicker-wayshot.sh` is now
+  `colorpicker-waypicker.sh`.
+- The screenshot and screencast presets run `wayshot --no-config`: a personal or older
+  `~/.config/wayshot/config.toml` made every portal screenshot fail.
+- The hyprpaper wallpaper preset no longer fails on hyprpaper 0.8, which rejects
+  `preload`; it still preloads for older hyprpaper.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

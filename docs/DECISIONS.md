@@ -242,3 +242,34 @@ the choice goes to `$XDP_GIGAS_OUT` first. The restore text is opaque to the dae
 returns it as `restore_data` (`xdg-desktop-portal-gigas`, version 1, the text) and hands
 it back as `XDP_GIGAS_RESTORE`, so it stores nothing. The cursor modes offered are hidden
 and embedded (waycast paints the cursor or not; no metadata).
+
+## 2026-12-13 Lockdown and DynamicLauncher, to replace xdg-desktop-portal-gtk
+
+**Decisions** (the user's, in a QA): add the two interfaces xdg-desktop-portal-gtk offers
+that this backend lacked, so it can replace it. `Lockdown` comes from a static
+`[lockdown]` section (no script, read at startup). `DynamicLauncher` runs
+`dynamiclauncher.sh`, which also decides per app whether it gets an install token; the
+preset confirms in tofi with an editable name. The user's session switches to this backend
+after a live check.
+
+**Decisions** (mine): the daemon only confirms; the frontend writes the launcher's
+`.desktop` file and icon itself, so the script never touches them. The icon is handed to
+the script as a file of its bytes and returned unchanged (`editable_icon` is not
+supported). A token is denied unless the script writes `allow`, so a script that fails or
+says nothing never grants silent installs. The `Lockdown` properties are writable as the
+spec declares, but a write only changes the running daemon's value, never `config.toml`.
+
+## 2026-12-13 The presets after the live check on Hyprland
+
+**Asked**: tofi-rs (the `tofi` the presets target) rejects `--prompt-text`; prompts live in
+its theme and `[matching] require` in its config only. The user chose to drop the prompts
+from the presets rather than add flags to tofi-rs or write temporary tofi configs.
+
+**Decisions** (mine): each tofi menu entry now carries the question (`Grant: <question>`,
+`Allow <app> in the background`, `Add launcher: <name> (...)`), so a menu without a
+prompt still says what it asks. The presets follow the split tools: `wayfreeze -- waysip
+-d` freezes the screen, `waysip -p | waypicker -f hex` picks a color. They run `wayshot
+--no-config`, because the portal already says what to capture and where, and a personal
+wayshot config must not change that. The hyprpaper preset still tries `preload` for
+hyprpaper before 0.8, ignoring its failure on 0.8, which loads on demand.
+

@@ -16,15 +16,16 @@ if [ "${XDP_GIGAS_SHOW_PREVIEW:-0}" = "1" ]; then
     imgvwr "$path" >/dev/null 2>&1 &
     preview_pid=$!
 
-    choice="$(printf 'Apply\nCancel\n' | tofi --mode dmenu --prompt-text 'Apply wallpaper? ')" || choice="Cancel"
+    choice="$(printf 'Apply wallpaper\nCancel\n' | tofi --mode dmenu)" || choice="Cancel"
     kill "$preview_pid" 2>/dev/null || true
 
-    if [ "$choice" != "Apply" ]; then
+    if [ "$choice" != "Apply wallpaper" ]; then
         printf 'cancel\n' > "$out"
         exit 0
     fi
 fi
 
-hyprctl hyprpaper preload "$path" >/dev/null
+# hyprpaper before 0.8 needs the image preloaded; 0.8 loads it on demand and rejects preload.
+hyprctl hyprpaper preload "$path" >/dev/null 2>&1 || true
 hyprctl hyprpaper wallpaper ",$path" >/dev/null
 : > "$out"

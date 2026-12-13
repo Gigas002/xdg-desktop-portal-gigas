@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Preset: PickColor using wayshot's built-in color picker.
+# Preset: PickColor with waysip (pick a point) + waypicker (read its color).
 #
 # Copy to ~/.config/xdg-desktop-portal-gigas/colorpicker.sh and chmod +x.
 
@@ -11,7 +11,7 @@ fi
 
 out="${XDP_GIGAS_OUT:?XDP_GIGAS_OUT is required}"
 
-color="$(wayshot --color hex)" || {
+color="$(waysip -p | waypicker -f hex)" || {
     : > "$out"
     exit 0
 }

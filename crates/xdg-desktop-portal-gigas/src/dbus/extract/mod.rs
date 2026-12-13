@@ -11,6 +11,7 @@
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "dynamiclauncher",
 ))]
 use zbus::OwnedVariant;
 
@@ -20,6 +21,7 @@ use zbus::OwnedVariant;
     feature = "appchooser",
     feature = "wallpaper",
     feature = "access",
+    feature = "dynamiclauncher",
 ))]
 pub fn extract_bool(key: &str, val: &OwnedVariant) -> Result<bool, String> {
     let cloned = val
@@ -37,6 +39,7 @@ pub fn extract_bool(key: &str, val: &OwnedVariant) -> Result<bool, String> {
     feature = "inhibit",
     feature = "email",
     feature = "account",
+    feature = "dynamiclauncher",
 ))]
 pub fn extract_string(key: &str, val: &OwnedVariant) -> Result<String, String> {
     let cloned = val
@@ -56,7 +59,7 @@ pub fn extract_strings(key: &str, val: &OwnedVariant) -> Result<Vec<String>, Str
 }
 
 /// Extracts a `u32` option from an `a{sv}` dictionary.
-#[cfg(any(feature = "screencast", feature = "print"))]
+#[cfg(any(feature = "screencast", feature = "print", feature = "dynamiclauncher",))]
 pub fn extract_u32(key: &str, val: &OwnedVariant) -> Result<u32, String> {
     let cloned = val
         .try_clone()

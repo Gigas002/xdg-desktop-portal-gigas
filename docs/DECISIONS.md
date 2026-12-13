@@ -259,3 +259,17 @@ supported). A token is denied unless the script writes `allow`, so a script that
 says nothing never grants silent installs. The `Lockdown` properties are writable as the
 spec declares, but a write only changes the running daemon's value, never `config.toml`.
 
+## 2026-12-13 The presets after the live check on Hyprland
+
+**Asked**: tofi-rs (the `tofi` the presets target) rejects `--prompt-text`; prompts live in
+its theme and `[matching] require` in its config only. The user chose to drop the prompts
+from the presets rather than add flags to tofi-rs or write temporary tofi configs.
+
+**Decisions** (mine): each tofi menu entry now carries the question (`Grant: <question>`,
+`Allow <app> in the background`, `Add launcher: <name> (...)`), so a menu without a
+prompt still says what it asks. The presets follow the split tools: `wayfreeze -- waysip
+-d` freezes the screen, `waysip -p | waypicker -f hex` picks a color. They run `wayshot
+--no-config`, because the portal already says what to capture and where, and a personal
+wayshot config must not change that. The hyprpaper preset still tries `preload` for
+hyprpaper before 0.8, ignoring its failure on 0.8, which loads on demand.
+

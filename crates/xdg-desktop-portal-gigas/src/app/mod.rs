@@ -144,6 +144,56 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
+    #[cfg(feature = "background")]
+    {
+        let section = &settings.background;
+        writeln!(out)?;
+        writeln!(out, "[background]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "background", &section.extra_env)?;
+    }
+
+    #[cfg(feature = "print")]
+    {
+        let section = &settings.print;
+        writeln!(out)?;
+        writeln!(out, "[print]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "print", &section.extra_env)?;
+    }
+
+    #[cfg(feature = "account")]
+    {
+        let section = &settings.account;
+        writeln!(out)?;
+        writeln!(out, "[account]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "account", &section.extra_env)?;
+    }
+
+    #[cfg(feature = "email")]
+    {
+        let section = &settings.email;
+        writeln!(out)?;
+        writeln!(out, "[email]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "email", &section.extra_env)?;
+    }
+
+    #[cfg(feature = "screencast")]
+    {
+        let section = &settings.screencast;
+        writeln!(out)?;
+        writeln!(out, "[screencast]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "screencast", &section.extra_env)?;
+    }
+
     Ok(())
 }
 
@@ -240,6 +290,56 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "inhibit: disabled")?;
     }
 
+    #[cfg(feature = "background")]
+    if settings.background.enabled {
+        use xdg_desktop_portal_gigas_app::{BackgroundService, StdScriptRunner};
+        let service = BackgroundService::new(settings.background.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "background.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "background: disabled")?;
+    }
+
+    #[cfg(feature = "print")]
+    if settings.print.enabled {
+        use xdg_desktop_portal_gigas_app::{PrintService, StdScriptRunner};
+        let service = PrintService::new(settings.print.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "print.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "print: disabled")?;
+    }
+
+    #[cfg(feature = "account")]
+    if settings.account.enabled {
+        use xdg_desktop_portal_gigas_app::{AccountService, StdScriptRunner};
+        let service = AccountService::new(settings.account.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "account.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "account: disabled")?;
+    }
+
+    #[cfg(feature = "email")]
+    if settings.email.enabled {
+        use xdg_desktop_portal_gigas_app::{EmailService, StdScriptRunner};
+        let service = EmailService::new(settings.email.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "email.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "email: disabled")?;
+    }
+
+    #[cfg(feature = "screencast")]
+    if settings.screencast.enabled {
+        use xdg_desktop_portal_gigas_app::ScreenCastService;
+        let service = ScreenCastService::new(settings.screencast.clone(), ());
+        let resolved = service.validate_script()?;
+        writeln!(out, "screencast.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "screencast: disabled")?;
+    }
+
     Ok(())
 }
 
@@ -274,6 +374,11 @@ fn format_paths(paths: &[std::path::PathBuf]) -> String {
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 fn print_extra_env(
     out: &mut impl Write,

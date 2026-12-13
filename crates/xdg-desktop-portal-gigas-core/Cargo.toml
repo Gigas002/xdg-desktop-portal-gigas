@@ -20,6 +20,11 @@ default = [
     "access",
     "settings",
     "inhibit",
+    "screencast",
+    "email",
+    "account",
+    "print",
+    "background",
 ]
 filechooser = []
 screenshot = []
@@ -29,6 +34,11 @@ notification = []
 access = []
 settings = []
 inhibit = []
+screencast = []
+email = []
+account = []
+print = []
+background = []
 
 [lints]
 workspace = true

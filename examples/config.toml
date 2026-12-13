@@ -83,3 +83,33 @@ enabled = true
 script = "inhibit.sh"
 
 [inhibit.env]
+
+[screencast]
+enabled = true
+script = "screencast.sh"
+
+[screencast.env]
+
+[email]
+enabled = true
+script = "email.sh"
+
+[email.env]
+
+[account]
+enabled = true
+script = "account.sh"
+
+[account.env]
+
+[print]
+enabled = true
+script = "print.sh"
+
+[print.env]
+
+[background]
+enabled = true
+script = "background.sh"
+
+[background.env]

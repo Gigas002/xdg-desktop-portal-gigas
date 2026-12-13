@@ -29,6 +29,14 @@ Asked:
   `examples/chooser.sh`.
 - **Execution**: Bootstrap, plan, and implement end-to-end through verification and audit.
 
+Asked for milestone 6 (2026-12-13; Hyprland is the main compositor):
+- **ScreenCast through waycast**: monitors, regions (a monitor stream cropped by the
+  picker) and windows (`waycast --toplevel`, added to waycast for this); one stream per
+  session; restore tokens (`persist_mode`) so a choice can be reused without the picker.
+- **More portals, scripts first**: `Email`, `Print`, `Account` and `Background`. Not
+  added (far from cheap, or needing a compositor daemon): `RemoteDesktop`, `Clipboard`,
+  `InputCapture`, `GlobalShortcuts`, `Secret`, `Usb`.
+
 Chosen (details in [DECISIONS.md](DECISIONS.md)):
 - Gate each portal behind a Cargo feature (`filechooser` in `default`) so future portals
   can be enabled or omitted independently.
@@ -222,12 +230,51 @@ Each step is one commit that leaves `scripts/gates.sh` green.
   `examples/presets/*.sh` presets (`wayshot`/`waysip`, `tofi`, `awww`/`hyprpaper` + `imgvwr`,
   `notred`, `yazi` + `alacritty`, `systemd-inhibit`).
 
+### 6. ScreenCast (waycast) and the `Email`, `Account`, `Print`, `Background` portals
+
+Script contracts (each also in the README's "Script contracts"):
+- `screencast.sh` (`Start`): gets `XDP_GIGAS_TYPES` (`monitor,window`),
+  `XDP_GIGAS_CURSOR` (`hidden`|`embedded`), `XDP_GIGAS_PERSIST` (`0`|`1`|`2`),
+  `XDP_GIGAS_RESTORE` (what it wrote last time, when the app restores), `XDP_GIGAS_OUT`,
+  `XDP_GIGAS_APP_ID`. It writes `<monitor|window> <restore text>` to `$XDP_GIGAS_OUT`
+  and then streams: the first line on its stdout is the PipeWire node id (`exec waycast
+  --pipewire ...`). It runs until `Session.Close`; when it exits, the session closes.
+  Exiting before a node id: cancelled (status 0) or failed.
+- `email.sh` (`ComposeEmail`): `XDP_GIGAS_TO`, `XDP_GIGAS_CC`, `XDP_GIGAS_BCC`
+  (newline-separated), `XDP_GIGAS_SUBJECT`, `XDP_GIGAS_BODY_FILE` (a body can outgrow an
+  environment variable), `XDP_GIGAS_ATTACHMENTS_FILE` (newline-separated paths); `cancel`
+  in `$XDP_GIGAS_OUT` cancels.
+- `account.sh` (`GetUserInformation`): `XDP_GIGAS_REASON`; writes `id=`, `name=`,
+  `image=` lines (empty: cancelled).
+- `print.sh` (`PreparePrint` then `Print`): `XDP_GIGAS_MODE=prepare` writes the chosen
+  settings as `key=value` lines (empty: cancelled); `XDP_GIGAS_MODE=print` gets
+  `XDP_GIGAS_FILE` (the document) and `XDP_GIGAS_SETTINGS_FILE` (what `prepare` chose).
+- `background.sh`: `XDP_GIGAS_MODE=app-state` writes `<app_id> <background|running|active>`
+  lines; `notify` writes `allow`, `forbid` or `allow-once`; `autostart` gets
+  `XDP_GIGAS_ENABLE`, `XDP_GIGAS_COMMANDLINE_FILE`, `XDP_GIGAS_DBUS_ACTIVATABLE` and
+  creates or removes the autostart entry.
+
+- [x] 6.1 Shared tracker of long-running scripts: `Inhibit`'s `ActiveInhibits` becomes a
+  tracker both `Inhibit` and `ScreenCast` use, so shutdown stops every held script.
+- [x] 6.2 ScreenCast: `-core` (source types, cursor modes, restore data, invocation, the
+  node-id and selection parsers), `-app` (`ScreenCastService` over a `StreamRunner` port
+  that keeps the script running after its first stdout line), binary (`ScreenCast` v5 +
+  per-session `Session` objects, `Closed` when the script ends), config, templates and the
+  `screencast-waycast-tofi.sh` preset (outputs, windows and a waysip region).
+- [x] 6.3 Email (`ComposeEmail`), template and `email-xdg-email.sh` preset.
+- [x] 6.4 Account (`GetUserInformation`), template and `account-tofi.sh` preset.
+- [x] 6.5 Print (`PreparePrint`, `Print`: the document's fd copied to a temp file),
+  template and `print-lp.sh` preset.
+- [x] 6.6 Background (`GetAppState`, `NotifyBackground`, `EnableAutostart`), template and
+  `background-hyprland.sh` preset.
+
 ## Verification
 
 | Milestone | Checked by hand | Measured (scripts/measure.py) |
 | --------- | --------------- | ----------------------------- |
 | 3 | Release binary in scratch `HOME`/`XDG_*`: `--help`, `--version`, `--print-config`, `--check-config`, bad config exit 2 | — |
 | 4 | Release binary started against private `dbus-run-session` calling `OpenFile`, `SaveFile`, `SaveFiles`, and `Request.Close` with `examples/chooser.sh` and custom script | Cold startup (`--print-config` / `--check-config`) time and peak memory |
+| 6 | Release binary in a scratch `HOME`: `--check-config` with all 13 portals, `--print-config`, bad config exit 2, introspection of every interface on a private bus, clean `SIGTERM`; the real `xdg-desktop-portal` 1.22.1 frontend on a private bus driving ScreenCast (two sessions, restore token round trip, `Session.Close`), Account and Email into fake scripts; every preset against fake tools. Not done: the presets with the real tools on Hyprland (needs waycast installed and the live session) | — |
 | 5 | All 8 portals exercised end-to-end against private `dbus-daemon`, `sh -n` syntax validation across all 18 templates/presets, `--check-config` with enabled and disabled portals, and full `scripts/gates.sh` across all 3 feature levels | — |
 
 ## Progress
@@ -242,3 +289,9 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 4.1 Integration tests and portal templates: added `data/gigas.portal`, D-Bus and systemd service templates, executable `examples/chooser.sh`, expanded `tests/cli.rs`, and isolated private `dbus-daemon` integration tests (`tests/dbus_portal.rs`) covering `OpenFile`, `SaveFile`, `SaveFiles`, `Request.Close`, and `--replace` (passed `stress.sh 20`, 20 x 5 binaries, 0 failures).
 - [x] 4.2 Hardening, docs, and audit (`da61567`, `9c063ca`, `904684f`, `f438e62`): updated root/crate READMEs and `CHANGELOG.md`, verified release binary (`4.0 MB`, `1.12 ms` `--print-config`), fixed 3 audit findings (bounded file reads, 200-byte filename cap avoiding `ENAMETOOLONG`, `--print-config` escaping), recorded coverage (`72.33%` lines), and wrote `docs/AUDIT.md`.
 - [x] 5.1 Modular portal suite: added `Screenshot` (`Screenshot` + `PickColor`), `AppChooser`, `Wallpaper`, `Notification`, `Access`, `Settings`, and `Inhibit` (+ `Session`) across `-core`, `-app`, and binary crate with per-portal Cargo features, runtime `enabled` toggles, generic `examples/*.sh` templates, and Gigas-stack `examples/presets/*.sh` presets.
+- [x] 6.1 Shared tracker of long-running scripts: `dbus/active` (`ActiveScripts`, from `Inhibit`'s `ActiveInhibits`), unit-tested; `ScreenCast` registers its scripts there too.
+- [x] 6.2 ScreenCast: core, `-app` `StreamRunner` port, binary `dbus/stream` + `dbus/screencast`, config, template and Hyprland preset; unit + private-bus tests.
+- [x] 6.3 Email: `ComposeEmail` across the three crates, `email.sh` template and `email-xdg-email.sh` preset; unit + private-bus tests.
+- [x] 6.4 Account: `GetUserInformation` across the three crates, `account.sh` template and `account-tofi.sh` preset; unit + private-bus tests.
+- [x] 6.5 Print: `PreparePrint` (settings + one-use token bound to the app) and `Print` (document fd copied to a temp file) across the three crates, `print.sh` template and `print-lp.sh` preset; unit + private-bus tests (a real fd).
+- [x] 6.6 Background: `GetAppState`, `NotifyBackground`, `EnableAutostart` across the three crates (no `RunningApplicationsChanged`: nothing watches the compositor), `background.sh` template and `background-hyprland.sh` preset; unit + private-bus tests.

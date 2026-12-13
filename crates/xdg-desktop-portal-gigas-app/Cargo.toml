@@ -26,6 +26,11 @@ default = [
     "access",
     "settings",
     "inhibit",
+    "screencast",
+    "email",
+    "account",
+    "print",
+    "background",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
@@ -64,6 +69,26 @@ settings = [
 inhibit = [
     "xdg-desktop-portal-gigas-core/inhibit",
     "dep:tracing",
+]
+screencast = [
+    "xdg-desktop-portal-gigas-core/screencast",
+    "dep:tempfile",
+]
+email = [
+    "xdg-desktop-portal-gigas-core/email",
+    "dep:tempfile",
+]
+account = [
+    "xdg-desktop-portal-gigas-core/account",
+    "dep:tempfile",
+]
+print = [
+    "xdg-desktop-portal-gigas-core/print",
+    "dep:tempfile",
+]
+background = [
+    "xdg-desktop-portal-gigas-core/background",
+    "dep:tempfile",
 ]
 
 [lints]

@@ -78,6 +78,16 @@ pub enum CoreError {
         /// Validation failure details.
         reason: String,
     },
+    /// A script wrote output that doesn't follow its contract.
+    #[error("invalid {what} '{input}': {reason}")]
+    InvalidScriptOutput {
+        /// What the output was meant to be (`node id`, `screencast selection` ...).
+        what: &'static str,
+        /// The offending output, sanitized.
+        input: String,
+        /// Why it was rejected.
+        reason: String,
+    },
 }
 
 #[cfg(test)]

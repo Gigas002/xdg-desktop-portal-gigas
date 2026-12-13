@@ -4,8 +4,14 @@
 
 #[cfg(feature = "access")]
 pub mod access;
+#[cfg(feature = "account")]
+pub mod account;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "background")]
+pub mod background;
+#[cfg(feature = "email")]
+pub mod email;
 pub mod error;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
@@ -14,6 +20,10 @@ pub mod inhibit;
 #[cfg(feature = "notification")]
 pub mod notification;
 pub mod portal;
+#[cfg(feature = "print")]
+pub mod print;
+#[cfg(feature = "screencast")]
+pub mod screencast;
 #[cfg(feature = "screenshot")]
 pub mod screenshot;
 pub mod script;

@@ -19,5 +19,5 @@ Exit codes: `0` success or clean shutdown, `1` runtime/D-Bus/script error, `2` b
 usage or invalid/missing TOML config.
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit` (all enabled in `default`; each forwards to `-app` and `-core` and also
+`settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background` (all enabled in `default`; each forwards to `-app` and `-core` and also
 supports runtime `enabled = true | false` in `config.toml`).

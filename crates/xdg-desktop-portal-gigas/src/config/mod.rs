@@ -31,6 +31,16 @@ pub struct FileConfig {
     pub settings: Option<SettingsFileConfig>,
     /// Optional `[inhibit]` section.
     pub inhibit: Option<InhibitFileConfig>,
+    /// Optional `[background]` section.
+    pub background: Option<BackgroundFileConfig>,
+    /// Optional `[print]` section.
+    pub print: Option<PrintFileConfig>,
+    /// Optional `[account]` section.
+    pub account: Option<AccountFileConfig>,
+    /// Optional `[email]` section.
+    pub email: Option<EmailFileConfig>,
+    /// Optional `[screencast]` section.
+    pub screencast: Option<ScreenCastFileConfig>,
 }
 
 /// Raw `[filechooser]` TOML section.
@@ -144,6 +154,66 @@ pub struct InhibitFileConfig {
     /// Whether this portal is active at runtime (default `true`).
     pub enabled: Option<bool>,
     /// Script name or path (default `"inhibit.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[screencast]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenCastFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"screencast.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[email]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EmailFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"email.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[account]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AccountFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"account.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[print]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrintFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"print.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[background]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackgroundFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"background.sh"`).
     pub script: Option<String>,
     /// Extra environment variables passed to the script.
     pub env: Option<BTreeMap<String, String>>,

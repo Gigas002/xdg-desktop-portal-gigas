@@ -91,6 +91,26 @@ fn check_config_validates_configured_script() {
     {
         settings.inhibit.enabled = false;
     }
+    #[cfg(feature = "background")]
+    {
+        settings.background.enabled = false;
+    }
+    #[cfg(feature = "print")]
+    {
+        settings.print.enabled = false;
+    }
+    #[cfg(feature = "account")]
+    {
+        settings.account.enabled = false;
+    }
+    #[cfg(feature = "email")]
+    {
+        settings.email.enabled = false;
+    }
+    #[cfg(feature = "screencast")]
+    {
+        settings.screencast.enabled = false;
+    }
     let mut buf = Vec::new();
     // Missing script fails.
     assert!(matches!(run(&settings, &mut buf), Err(CliError::App(_))));

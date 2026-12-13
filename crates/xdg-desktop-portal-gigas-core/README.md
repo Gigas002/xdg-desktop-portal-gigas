@@ -13,11 +13,12 @@ Modules:
 - [`uri`](src/uri/mod.rs): RFC 3986 `file://` URI percent-encoding/decoding over raw Unix
   path bytes and D-Bus C-string byte array trimming.
 - [`script`](src/script/mod.rs): shared shell-free `ScriptInvocation` builder primitives.
-- Portal domain modules (each gated behind its own Cargo feature, all 8 in `default`):
+- Portal domain modules (each gated behind its own Cargo feature, all in `default`):
   [`filechooser`](src/filechooser/mod.rs), [`screenshot`](src/screenshot/mod.rs),
   [`appchooser`](src/appchooser/mod.rs), [`wallpaper`](src/wallpaper/mod.rs),
   [`notification`](src/notification/mod.rs), [`access`](src/access/mod.rs),
-  [`settings`](src/settings/mod.rs), and [`inhibit`](src/inhibit/mod.rs).
+  [`settings`](src/settings/mod.rs), [`inhibit`](src/inhibit/mod.rs), and
+  [`screencast`](src/screencast/mod.rs), [`background`](src/background/mod.rs), [`print`](src/print/mod.rs), [`account`](src/account/mod.rs), [`email`](src/email/mod.rs).
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit` (all enabled in `default`).
+`settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background` (all enabled in `default`).

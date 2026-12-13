@@ -1032,3 +1032,627 @@ text-scaling-factor = 1.25
         });
     }
 }
+
+#[cfg(feature = "screencast")]
+mod screencast_dbus {
+    use std::collections::HashMap;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use zbus::{OwnedObjectPath, OwnedVariant, Proxy, Variant};
+
+    use super::*;
+
+    const SCREENCAST_IFACE: &str = "org.freedesktop.impl.portal.ScreenCast";
+    const SESSION_IFACE: &str = "org.freedesktop.impl.portal.Session";
+    const DESKTOP_PATH: &str = "/org/freedesktop/portal/desktop";
+
+    type Results = HashMap<String, OwnedVariant>;
+
+    fn ov<T: Into<Variant<'static>>>(v: T) -> OwnedVariant {
+        v.into().try_into_owned().expect("owned variant")
+    }
+
+    fn path(p: &str) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(p).expect("object path")
+    }
+
+    /// A private bus, a portal reading `screencast.sh` from a scratch HOME, and a client.
+    struct Harness {
+        bus: PrivateBus,
+        home: TempDir,
+        conn: Connection,
+        changes: NameOwnerChangedStream,
+        portal: PortalGuard,
+    }
+
+    impl Harness {
+        async fn start(script: &str) -> Self {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+            let script_path = app_cfg.join("screencast.sh");
+            fs::write(&script_path, script).expect("write script");
+            fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+            let portal = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+            Self {
+                bus,
+                home,
+                conn,
+                changes,
+                portal,
+            }
+        }
+
+        async fn screencast(&self) -> Proxy<'static> {
+            Proxy::new(&self.conn, BUS_NAME, DESKTOP_PATH, SCREENCAST_IFACE)
+                .await
+                .expect("screencast proxy")
+        }
+
+        async fn session(&self, session: &str) -> Proxy<'static> {
+            Proxy::new(&self.conn, BUS_NAME, session.to_owned(), SESSION_IFACE)
+                .await
+                .expect("session proxy")
+        }
+
+        /// CreateSession + SelectSources + Start; returns Start's response and results.
+        async fn cast(&self, session: &str, select: Results) -> (u32, Results) {
+            let sc = self.screencast().await;
+            let (code, _): (u32, Results) = sc
+                .call(
+                    "CreateSession",
+                    &(path("/r/1"), path(session), "org.test.App", Results::new()),
+                )
+                .await
+                .expect("CreateSession");
+            assert_eq!(code, 0);
+            let (code, _): (u32, Results) = sc
+                .call(
+                    "SelectSources",
+                    &(path("/r/2"), path(session), "org.test.App", select),
+                )
+                .await
+                .expect("SelectSources");
+            assert_eq!(code, 0);
+            sc.call(
+                "Start",
+                &(
+                    path("/r/3"),
+                    path(session),
+                    "org.test.App",
+                    "",
+                    Results::new(),
+                ),
+            )
+            .await
+            .expect("Start")
+        }
+    }
+
+    fn streaming_script(home: &Path) -> String {
+        format!(
+            "#!/bin/sh\nset -eu\n\
+             env | grep '^XDP_GIGAS_' > '{env}'\n\
+             printf 'window toplevel abc\\n' > \"$XDP_GIGAS_OUT\"\n\
+             echo $$ > '{pid}.tmp'\nmv '{pid}.tmp' '{pid}'\n\
+             echo 77\nexec sleep 60\n",
+            env = home.join("env").display(),
+            pid = home.join("pid").display(),
+        )
+    }
+
+    fn pid_alive(home: &Path) -> bool {
+        let pid = fs::read_to_string(home.join("pid")).expect("pid file");
+        Path::new(&format!("/proc/{}", pid.trim())).exists()
+    }
+
+    fn run(test: impl std::future::Future<Output = ()>) {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime")
+            .block_on(test);
+    }
+
+    #[test]
+    fn the_portal_offers_monitors_windows_and_both_cursor_modes() {
+        run(async {
+            let h = Harness::start("#!/bin/sh\n").await;
+            let sc = h.screencast().await;
+            let types: u32 = sc.get_property("AvailableSourceTypes").await.unwrap();
+            let cursors: u32 = sc.get_property("AvailableCursorModes").await.unwrap();
+            let version: u32 = sc.get_property("version").await.unwrap();
+            assert_eq!((types, cursors, version), (3, 3, 5));
+        });
+    }
+
+    #[test]
+    fn start_gives_the_script_s_stream_and_restore_data_and_close_stops_it() {
+        run(async {
+            let home = tempfile::tempdir().expect("tempdir");
+            let h = Harness::start(&streaming_script(home.path())).await;
+            let mut select = Results::new();
+            select.insert("types".into(), ov(3u32));
+            select.insert("cursor_mode".into(), ov(2u32));
+            select.insert("persist_mode".into(), ov(2u32));
+            select.insert(
+                "restore_data".into(),
+                ov((
+                    "xdg-desktop-portal-gigas".to_owned(),
+                    1u32,
+                    Variant::from("output DP-1".to_owned()),
+                )),
+            );
+            let session = "/org/freedesktop/portal/desktop/session/1/s1";
+            let (code, results) = h.cast(session, select).await;
+            assert_eq!(code, 0, "{results:?}");
+
+            let streams = format!("{:?}", results["streams"]);
+            assert!(streams.contains("U32(77)"), "{streams}");
+            assert!(
+                streams.contains("\"source_type\"") && streams.contains("U32(2)"),
+                "{streams}"
+            );
+            let restore = format!("{:?}", results["restore_data"]);
+            assert!(restore.contains("toplevel abc"), "{restore}");
+            assert_eq!(
+                u32::try_from(results["persist_mode"].try_clone().unwrap()),
+                Ok(2)
+            );
+
+            let env = fs::read_to_string(home.path().join("env")).expect("env");
+            assert!(env.contains("XDP_GIGAS_RESTORE=output DP-1"), "{env}");
+            assert!(env.contains("XDP_GIGAS_CURSOR=embedded"), "{env}");
+            assert!(env.contains("XDP_GIGAS_TYPES=monitor,window"), "{env}");
+            assert!(pid_alive(home.path()), "the script streams after Start");
+
+            h.session(session)
+                .await
+                .call::<_, _, ()>("Close", &())
+                .await
+                .expect("Session.Close");
+            while pid_alive(home.path()) {
+                tokio::task::yield_now().await;
+            }
+        });
+    }
+
+    #[test]
+    fn a_script_that_stops_streaming_closes_the_session() {
+        run(async {
+            let h = Harness::start(
+                "#!/bin/sh\nprintf 'monitor output DP-1\\n' > \"$XDP_GIGAS_OUT\"\necho 5\n",
+            )
+            .await;
+            let session = "/org/freedesktop/portal/desktop/session/1/s2";
+            // Watch for Closed before Start: the script may end before Start returns.
+            let session_proxy = h.session(session).await;
+            let mut closed = session_proxy
+                .receive_signal("Closed")
+                .await
+                .expect("watch Closed");
+            let (code, results) = h.cast(session, Results::new()).await;
+            assert_eq!(code, 0);
+            assert!(
+                !results.contains_key("restore_data"),
+                "no persist_mode, no restore"
+            );
+            let next = poll_fn(|cx| Pin::new(&mut closed).poll_next(cx)).await;
+            assert!(next.is_some(), "Session.Closed arrives");
+            let gone = h
+                .session(session)
+                .await
+                .call::<_, _, ()>("Close", &())
+                .await;
+            assert!(gone.is_err(), "the session object is removed");
+        });
+    }
+
+    #[test]
+    fn a_script_that_picks_nothing_cancels_and_a_failing_one_fails() {
+        run(async {
+            let h = Harness::start("#!/bin/sh\nexit 0\n").await;
+            let (code, _) = h.cast("/s/cancel", Results::new()).await;
+            assert_eq!(code, 1);
+        });
+        run(async {
+            let h = Harness::start("#!/bin/sh\necho oops >&2\nexit 4\n").await;
+            let (code, _) = h.cast("/s/fail", Results::new()).await;
+            assert_eq!(code, 2);
+        });
+    }
+
+    #[test]
+    fn replacing_the_daemon_stops_a_running_screencast() {
+        run(async {
+            let home = tempfile::tempdir().expect("tempdir");
+            let mut h = Harness::start(&streaming_script(home.path())).await;
+            let mut select = Results::new();
+            select.insert("types".into(), ov(2u32));
+            let (code, _) = h.cast("/s/replace", select).await;
+            assert_eq!(code, 0);
+            assert!(pid_alive(home.path()));
+
+            let _second =
+                PortalGuard::spawn(h.home.path(), &h.bus.address, &["--no-config", "--replace"]);
+            wait_for_owner_change(&mut h.changes, BUS_NAME).await;
+            let status = h.portal.0.wait().expect("wait for the replaced daemon");
+            assert!(status.success(), "{status:?}");
+            assert!(!pid_alive(home.path()), "the screencast script is stopped");
+        });
+    }
+}
+
+/// Email, Account, Print and Background: a call, a script, a response.
+#[cfg(any(
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
+))]
+mod script_portals {
+    use std::collections::HashMap;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use zbus::{OwnedObjectPath, OwnedVariant, Proxy, Variant};
+
+    use super::*;
+
+    pub type Results = HashMap<String, OwnedVariant>;
+
+    pub fn ov<T: Into<Variant<'static>>>(v: T) -> OwnedVariant {
+        v.into().try_into_owned().expect("owned variant")
+    }
+
+    pub fn path(p: &str) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(p).expect("object path")
+    }
+
+    /// A private bus and a portal reading the given scripts from a scratch HOME.
+    pub struct Harness {
+        _bus: PrivateBus,
+        pub home: TempDir,
+        pub conn: Connection,
+        _portal: PortalGuard,
+    }
+
+    impl Harness {
+        pub async fn start(scripts: &[(&str, &str)]) -> Self {
+            let bus = PrivateBus::start();
+            let home = tempfile::tempdir().expect("tempdir");
+            let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
+            fs::create_dir_all(&app_cfg).expect("mkdir cfg");
+            for (name, body) in scripts {
+                let script = app_cfg.join(name);
+                fs::write(&script, body).expect("write script");
+                fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+            }
+            let conn: Connection = Builder::address(bus.address.as_str())
+                .build()
+                .await
+                .expect("client connect");
+            let dbus = DBusProxy::new(&conn).await.expect("dbus proxy");
+            let mut changes = dbus
+                .receive_name_owner_changed()
+                .await
+                .expect("watch NameOwnerChanged");
+            let portal = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            wait_for_owner_change(&mut changes, BUS_NAME).await;
+            Self {
+                _bus: bus,
+                home,
+                conn,
+                _portal: portal,
+            }
+        }
+
+        pub async fn proxy(&self, iface: &'static str) -> Proxy<'static> {
+            Proxy::new(
+                &self.conn,
+                BUS_NAME,
+                "/org/freedesktop/portal/desktop",
+                iface,
+            )
+            .await
+            .expect("proxy")
+        }
+
+        /// A file in the scratch HOME, for scripts to write what they saw.
+        pub fn file(&self, name: &str) -> std::path::PathBuf {
+            self.home.path().join(name)
+        }
+    }
+
+    pub fn run(test: impl std::future::Future<Output = ()>) {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("runtime")
+            .block_on(test);
+    }
+
+    #[cfg(feature = "email")]
+    mod email {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Email";
+
+        #[test]
+        fn compose_email_hands_the_mail_to_the_script() {
+            run(async {
+                let seen = tempfile::tempdir().expect("tempdir");
+                let log = seen.path().join("seen");
+                let script = format!(
+                    "#!/bin/sh\nset -eu\n{{ printf '%s|%s|%s\\n' \"$XDP_GIGAS_TO\" \"$XDP_GIGAS_SUBJECT\" \"$XDP_GIGAS_CC\"; \
+                     cat \"$XDP_GIGAS_BODY_FILE\"; echo; cat \"$XDP_GIGAS_ATTACHMENTS_FILE\"; }} > '{}'\n",
+                    log.display()
+                );
+                let h = Harness::start(&[("email.sh", &script)]).await;
+                let mut options = Results::new();
+                options.insert("address".into(), ov("a@x.org"));
+                options.insert("cc".into(), ov(vec!["c@x.org"]));
+                options.insert("subject".into(), ov("Report"));
+                options.insert("body".into(), ov("line 1\nline 2"));
+                options.insert("attachments".into(), ov(vec!["file:///tmp/r%201.pdf"]));
+                let (code, _): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "ComposeEmail",
+                        &(path("/r/e1"), "org.test.Mail", "", options),
+                    )
+                    .await
+                    .expect("ComposeEmail");
+                assert_eq!(code, 0);
+                assert_eq!(
+                    fs::read_to_string(&log).expect("seen"),
+                    "a@x.org|Report|c@x.org\nline 1\nline 2\n/tmp/r 1.pdf\n"
+                );
+            });
+        }
+
+        #[test]
+        fn compose_email_is_cancelled_by_the_script_and_fails_on_a_remote_attachment() {
+            run(async {
+                let h = Harness::start(&[(
+                    "email.sh",
+                    "#!/bin/sh\necho cancel > \"$XDP_GIGAS_OUT\"\n",
+                )])
+                .await;
+                let email = h.proxy(IFACE).await;
+                let (code, _): (u32, Results) = email
+                    .call("ComposeEmail", &(path("/r/e2"), "", "", Results::new()))
+                    .await
+                    .expect("ComposeEmail");
+                assert_eq!(code, 1);
+                let mut options = Results::new();
+                options.insert("attachments".into(), ov(vec!["https://x.org/a"]));
+                let (code, _): (u32, Results) = email
+                    .call("ComposeEmail", &(path("/r/e3"), "", "", options))
+                    .await
+                    .expect("ComposeEmail");
+                assert_eq!(code, 2);
+            });
+        }
+    }
+
+    #[cfg(feature = "account")]
+    mod account {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Account";
+
+        #[test]
+        fn get_user_information_returns_what_the_script_shares() {
+            run(async {
+                let h = Harness::start(&[(
+                    "account.sh",
+                    "#!/bin/sh
+printf 'id=u\nname=%s\nimage=/home/u/.face\n' \"$XDP_GIGAS_REASON\" > \"$XDP_GIGAS_OUT\"\n",
+                )])
+                .await;
+                let mut options = Results::new();
+                options.insert("reason".into(), ov("Sign recipes"));
+                let (code, results): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "GetUserInformation",
+                        &(path("/r/a1"), "org.test.App", "", options),
+                    )
+                    .await
+                    .expect("GetUserInformation");
+                assert_eq!(code, 0);
+                let text = |k: &str| String::try_from(results[k].try_clone().unwrap()).unwrap();
+                assert_eq!(text("id"), "u");
+                assert_eq!(text("name"), "Sign recipes");
+                assert_eq!(text("image"), "file:///home/u/.face");
+            });
+        }
+
+        #[test]
+        fn a_script_that_shares_nothing_cancels() {
+            run(async {
+                let h = Harness::start(&[("account.sh", "#!/bin/sh\n")]).await;
+                let (code, results): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "GetUserInformation",
+                        &(path("/r/a2"), "", "", Results::new()),
+                    )
+                    .await
+                    .expect("GetUserInformation");
+                assert_eq!((code, results.len()), (1, 0));
+            });
+        }
+    }
+
+    #[cfg(feature = "print")]
+    mod print {
+        use std::io::{Seek, Write};
+
+        use zbus::Fd;
+
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Print";
+
+        #[test]
+        fn prepare_then_print_with_the_token_prints_the_document_with_the_chosen_settings() {
+            run(async {
+                let seen = tempfile::tempdir().expect("tempdir");
+                let log = seen.path().join("seen");
+                let script = format!(
+                    "#!/bin/sh\nset -eu\nif [ \"$XDP_GIGAS_MODE\" = prepare ]; then\n  \
+                     cat \"$XDP_GIGAS_SETTINGS_FILE\" > \"$XDP_GIGAS_OUT\"\n  echo printer=Laser >> \"$XDP_GIGAS_OUT\"\nelse\n  \
+                     {{ cat \"$XDP_GIGAS_SETTINGS_FILE\"; cat \"$XDP_GIGAS_FILE\"; }} > '{}'\nfi\n",
+                    log.display()
+                );
+                let h = Harness::start(&[("print.sh", &script)]).await;
+                let print = h.proxy(IFACE).await;
+                let mut settings = Results::new();
+                settings.insert("n-copies".into(), ov("2"));
+                let mut page_setup = Results::new();
+                page_setup.insert("Width".into(), ov(210.0f64));
+                let (code, results): (u32, Results) = print
+                    .call(
+                        "PreparePrint",
+                        &(
+                            path("/r/p1"),
+                            "org.test.App",
+                            "",
+                            "Doc",
+                            settings,
+                            page_setup,
+                            Results::new(),
+                        ),
+                    )
+                    .await
+                    .expect("PreparePrint");
+                assert_eq!(code, 0);
+                let chosen = format!("{:?}", results["settings"]);
+                assert!(
+                    chosen.contains("Laser") && chosen.contains("n-copies"),
+                    "{chosen}"
+                );
+                assert!(format!("{:?}", results["page-setup"]).contains("210"));
+                let token = u32::try_from(results["token"].try_clone().unwrap()).unwrap();
+
+                let mut document = tempfile::tempfile().expect("document");
+                document
+                    .write_all(b"%PDF-1.7 body")
+                    .expect("write document");
+                document.rewind().expect("rewind");
+                let mut options = Results::new();
+                options.insert("token".into(), ov(token));
+                let (code, _): (u32, Results) = print
+                    .call(
+                        "Print",
+                        &(
+                            path("/r/p2"),
+                            "org.test.App",
+                            "",
+                            "Doc",
+                            Fd::from(&document),
+                            options,
+                        ),
+                    )
+                    .await
+                    .expect("Print");
+                assert_eq!(code, 0);
+                assert_eq!(
+                    fs::read_to_string(&log).expect("seen"),
+                    "n-copies=2\nprinter=Laser\n%PDF-1.7 body"
+                );
+            });
+        }
+
+        #[test]
+        fn an_empty_prepare_cancels() {
+            run(async {
+                let h = Harness::start(&[("print.sh", "#!/bin/sh\n")]).await;
+                let (code, _): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "PreparePrint",
+                        &(
+                            path("/r/p3"),
+                            "",
+                            "",
+                            "",
+                            Results::new(),
+                            Results::new(),
+                            Results::new(),
+                        ),
+                    )
+                    .await
+                    .expect("PreparePrint");
+                assert_eq!(code, 1);
+            });
+        }
+    }
+
+    #[cfg(feature = "background")]
+    mod background {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Background";
+
+        const SCRIPT: &str = "#!/bin/sh\nset -eu\ncase \"$XDP_GIGAS_MODE\" in\n\
+            app-state) printf 'firefox active\\norg.a background\\n' > \"$XDP_GIGAS_OUT\" ;;\n\
+            notify) [ \"$XDP_GIGAS_APP_ID\" = org.a ] && echo forbid > \"$XDP_GIGAS_OUT\" ;;\n\
+            autostart) cp \"$XDP_GIGAS_COMMANDLINE_FILE\" \"$HOME/autostart-$XDP_GIGAS_ENABLE\" ;;\n\
+            esac\n";
+
+        #[test]
+        fn app_state_notify_and_autostart_go_through_the_script() {
+            run(async {
+                let h = Harness::start(&[("background.sh", SCRIPT)]).await;
+                let background = h.proxy(IFACE).await;
+
+                let states: Results = background
+                    .call("GetAppState", &())
+                    .await
+                    .expect("GetAppState");
+                assert_eq!(u32::try_from(states["firefox"].try_clone().unwrap()), Ok(2));
+                assert_eq!(u32::try_from(states["org.a"].try_clone().unwrap()), Ok(0));
+
+                let (code, results): (u32, Results) = background
+                    .call("NotifyBackground", &(path("/r/b1"), "org.a", "A"))
+                    .await
+                    .expect("NotifyBackground");
+                assert_eq!(code, 0);
+                assert_eq!(u32::try_from(results["result"].try_clone().unwrap()), Ok(0));
+
+                let enabled: bool = background
+                    .call(
+                        "EnableAutostart",
+                        &("org.a", true, vec!["flatpak", "run", "org.a"], 0u32),
+                    )
+                    .await
+                    .expect("EnableAutostart");
+                assert!(enabled);
+                assert_eq!(
+                    fs::read_to_string(h.file("autostart-1")).expect("command line"),
+                    "flatpak\nrun\norg.a\n"
+                );
+            });
+        }
+    }
+}

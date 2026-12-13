@@ -14,7 +14,7 @@ Modules:
   implementation (with bounded stderr capture + sink draining), and `read_bounded_output`.
 - [`resolver`](src/resolver/mod.rs): `resolve_script` locating executable user scripts in
   configured directories.
-- Portal use-case services (each gated behind its own Cargo feature, all 8 in `default`):
+- Portal use-case services (each gated behind its own Cargo feature, all in `default`):
   - [`filechooser`](src/filechooser/mod.rs): `FileChooserService`, atomic `StateStore`, and
     RAII `HelpFileGuard`.
   - [`screenshot`](src/screenshot/mod.rs): `ScreenshotService` (`screenshot` + `pick_color`,
@@ -26,7 +26,13 @@ Modules:
   - [`settings`](src/settings/mod.rs): `SettingsService` (static store + optional dynamic
     override script).
   - [`inhibit`](src/inhibit/mod.rs): `InhibitService`.
+  - [`screencast`](src/screencast/mod.rs): `ScreenCastService` over the `StreamRunner` port
+    (a script that keeps running after its first stdout line, the PipeWire node id).
+  - [`email`](src/email/mod.rs): `EmailService` (body and attachment list in temp files).
+  - [`account`](src/account/mod.rs): `AccountService`.
+  - [`print`](src/print/mod.rs): `PrintService` (one-use tokens bound to the app, at most `MAX_PRINT_TOKENS`).
+  - [`background`](src/background/mod.rs): `BackgroundService`.
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit` (all enabled in `default`, forwarding matching features to
+`settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background` (all enabled in `default`, forwarding matching features to
 `xdg-desktop-portal-gigas-core`).

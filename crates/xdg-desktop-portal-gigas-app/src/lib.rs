@@ -5,9 +5,15 @@
 
 #[cfg(feature = "access")]
 pub mod access;
+#[cfg(feature = "account")]
+pub mod account;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "background")]
+pub mod background;
 pub mod cancel;
+#[cfg(feature = "email")]
+pub mod email;
 pub mod error;
 #[cfg(feature = "filechooser")]
 pub mod filechooser;
@@ -15,8 +21,12 @@ pub mod filechooser;
 pub mod inhibit;
 #[cfg(feature = "notification")]
 pub mod notification;
+#[cfg(feature = "print")]
+pub mod print;
 pub mod resolver;
 pub mod runner;
+#[cfg(feature = "screencast")]
+pub mod screencast;
 #[cfg(feature = "screenshot")]
 pub mod screenshot;
 #[cfg(feature = "settings")]
@@ -28,9 +38,15 @@ pub mod wallpaper;
 
 #[cfg(feature = "access")]
 pub use access::{AccessConfig, AccessResult, AccessService};
+#[cfg(feature = "account")]
+pub use account::{AccountConfig, AccountService};
 #[cfg(feature = "appchooser")]
 pub use appchooser::{AppChooserConfig, AppChooserResult, AppChooserService};
+#[cfg(feature = "background")]
+pub use background::{BackgroundConfig, BackgroundService};
 pub use cancel::CancelToken;
+#[cfg(feature = "email")]
+pub use email::{EmailConfig, EmailService};
 pub use error::AppError;
 #[cfg(feature = "filechooser")]
 pub use filechooser::{FileChooserConfig, FileChooserResult, FileChooserService};
@@ -38,9 +54,18 @@ pub use filechooser::{FileChooserConfig, FileChooserResult, FileChooserService};
 pub use inhibit::{InhibitConfig, InhibitService};
 #[cfg(feature = "notification")]
 pub use notification::{NotificationConfig, NotificationService};
+#[cfg(feature = "print")]
+pub use print::{
+    MAX_PRINT_TOKENS, PrepareRequest, Prepared, PrintConfig, PrintRequest, PrintService,
+};
 pub use resolver::resolve_script;
 pub use runner::{
     MAX_CAPTURED_STDERR_BYTES, MAX_SCRIPT_OUTPUT_BYTES, RunOutcome, ScriptRunner, StdScriptRunner,
+};
+#[cfg(feature = "screencast")]
+pub use screencast::{
+    ScreenCastConfig, ScreenCastResult, ScreenCastService, ScreenCastStarted, StreamRunner,
+    StreamStart,
 };
 #[cfg(feature = "screenshot")]
 pub use screenshot::{PickColorResult, ScreenshotConfig, ScreenshotResult, ScreenshotService};

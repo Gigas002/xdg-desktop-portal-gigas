@@ -226,3 +226,19 @@ colorpicker (couples unrelated tools), script-only `Settings` (spawns a process 
 startup `ReadAll`), or Cargo-feature-only toggling (requires recompilation to disable one
 interface). **Cost**: Zero new external crates; slightly larger feature matrix and
 configuration surface.
+
+## 2026-12-13 ScreenCast through waycast, and four more portals
+
+**Decisions** (the user's, in a QA): a ScreenCast portal driven by `screencast.sh`, with
+waycast as the preset's streamer; it offers monitors, regions and windows (waycast gains
+`--toplevel` for windows), one stream per session, and restore tokens. Also `Email`,
+`Print`, `Account` and `Background`, script-driven like the rest. Hyprland is the main
+compositor the presets target.
+
+**Decisions** (mine): the script picks and streams in one run at `Start` (`SelectSources`
+only records the options), so a picker, a restore and the stream share one place. The
+node id is the script's first stdout line, which is what `exec waycast --pipewire` prints;
+the choice goes to `$XDP_GIGAS_OUT` first. The restore text is opaque to the daemon: it
+returns it as `restore_data` (`xdg-desktop-portal-gigas`, version 1, the text) and hands
+it back as `XDP_GIGAS_RESTORE`, so it stores nothing. The cursor modes offered are hidden
+and embedded (waycast paints the cursor or not; no metadata).

@@ -2,8 +2,16 @@
 
 #[cfg(feature = "access")]
 pub mod access;
+#[cfg(feature = "account")]
+pub mod account;
+#[cfg(any(feature = "inhibit", feature = "screencast"))]
+pub mod active;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "background")]
+pub mod background;
+#[cfg(feature = "email")]
+pub mod email;
 #[cfg(any(
     feature = "screenshot",
     feature = "appchooser",
@@ -11,6 +19,10 @@ pub mod appchooser;
     feature = "notification",
     feature = "access",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
 ))]
 pub mod extract;
 #[cfg(feature = "filechooser")]
@@ -19,6 +31,8 @@ pub mod filechooser;
 pub mod inhibit;
 #[cfg(feature = "notification")]
 pub mod notification;
+#[cfg(feature = "print")]
+pub mod print;
 #[cfg(any(
     feature = "filechooser",
     feature = "screenshot",
@@ -26,6 +40,11 @@ pub mod notification;
     feature = "wallpaper",
     feature = "access",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 pub mod request;
 #[cfg(any(
@@ -37,12 +56,20 @@ pub mod request;
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 pub mod runner;
+#[cfg(feature = "screencast")]
+pub mod screencast;
 #[cfg(feature = "screenshot")]
 pub mod screenshot;
 #[cfg(feature = "settings")]
 pub mod settings;
+#[cfg(feature = "screencast")]
+pub mod stream;
 #[cfg(feature = "wallpaper")]
 pub mod wallpaper;
 
@@ -57,6 +84,11 @@ use std::pin::Pin;
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 use std::sync::Arc;
 
@@ -123,6 +155,10 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         feature = "access",
         feature = "settings",
         feature = "inhibit",
+        feature = "email",
+        feature = "account",
+        feature = "print",
+        feature = "background",
     ))]
     let script_runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
 
@@ -207,15 +243,71 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         );
     }
 
-    #[cfg(feature = "inhibit")]
-    let active_inhibits = Arc::new(inhibit::ActiveInhibits::new());
+    #[cfg(feature = "email")]
+    if settings.email.enabled {
+        use xdg_desktop_portal_gigas_app::EmailService;
+        let service = Arc::new(EmailService::new(
+            settings.email.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, email::EmailInterface::new(service));
+    }
+
+    #[cfg(feature = "account")]
+    if settings.account.enabled {
+        use xdg_desktop_portal_gigas_app::AccountService;
+        let service = Arc::new(AccountService::new(
+            settings.account.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, account::AccountInterface::new(service));
+    }
+
+    #[cfg(feature = "print")]
+    if settings.print.enabled {
+        use xdg_desktop_portal_gigas_app::PrintService;
+        let service = Arc::new(PrintService::new(
+            settings.print.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, print::PrintInterface::new(service));
+    }
+
+    #[cfg(feature = "background")]
+    if settings.background.enabled {
+        use xdg_desktop_portal_gigas_app::BackgroundService;
+        let service = Arc::new(BackgroundService::new(
+            settings.background.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            background::BackgroundInterface::new(service),
+        );
+    }
+
+    #[cfg(any(feature = "inhibit", feature = "screencast"))]
+    let active_scripts = Arc::new(active::ActiveScripts::new());
+
+    #[cfg(feature = "screencast")]
+    if settings.screencast.enabled {
+        use xdg_desktop_portal_gigas_app::ScreenCastService;
+        let service = Arc::new(ScreenCastService::new(
+            settings.screencast.clone(),
+            stream::TokioStreamRunner::new(tokio::runtime::Handle::current()),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            screencast::ScreenCastInterface::new(service, Arc::clone(&active_scripts)),
+        );
+    }
 
     #[cfg(feature = "inhibit")]
     if settings.inhibit.enabled {
         let service = Arc::new(InhibitService::new(settings.inhibit.clone(), script_runner));
         builder = builder.serve_at(
             PORTAL_OBJECT_PATH,
-            inhibit::InhibitInterface::new(service, Arc::clone(&active_inhibits)),
+            inhibit::InhibitInterface::new(service, Arc::clone(&active_scripts)),
         );
     }
 
@@ -251,8 +343,8 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         }
     }
 
-    #[cfg(feature = "inhibit")]
-    active_inhibits.cancel_and_wait().await;
+    #[cfg(any(feature = "inhibit", feature = "screencast"))]
+    active_scripts.cancel_and_wait().await;
 
     drop(conn);
     Ok(())

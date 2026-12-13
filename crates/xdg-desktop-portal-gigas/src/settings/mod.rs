@@ -11,6 +11,11 @@
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 use std::collections::BTreeMap;
 use std::fmt;
@@ -23,6 +28,11 @@ use std::fmt;
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 use std::path::Path;
 use std::path::PathBuf;
@@ -30,14 +40,24 @@ use std::str::FromStr;
 
 #[cfg(feature = "access")]
 use xdg_desktop_portal_gigas_app::AccessConfig;
+#[cfg(feature = "account")]
+use xdg_desktop_portal_gigas_app::AccountConfig;
 #[cfg(feature = "appchooser")]
 use xdg_desktop_portal_gigas_app::AppChooserConfig;
+#[cfg(feature = "background")]
+use xdg_desktop_portal_gigas_app::BackgroundConfig;
+#[cfg(feature = "email")]
+use xdg_desktop_portal_gigas_app::EmailConfig;
 #[cfg(feature = "filechooser")]
 use xdg_desktop_portal_gigas_app::FileChooserConfig;
 #[cfg(feature = "inhibit")]
 use xdg_desktop_portal_gigas_app::InhibitConfig;
 #[cfg(feature = "notification")]
 use xdg_desktop_portal_gigas_app::NotificationConfig;
+#[cfg(feature = "print")]
+use xdg_desktop_portal_gigas_app::PrintConfig;
+#[cfg(feature = "screencast")]
+use xdg_desktop_portal_gigas_app::ScreenCastConfig;
 #[cfg(feature = "screenshot")]
 use xdg_desktop_portal_gigas_app::ScreenshotConfig;
 #[cfg(feature = "settings")]
@@ -90,6 +110,26 @@ pub const DEFAULT_ACCESS_SCRIPT_NAME: &str = "access.sh";
 #[cfg(feature = "inhibit")]
 pub const DEFAULT_INHIBIT_SCRIPT_NAME: &str = "inhibit.sh";
 
+/// Default screencast script filename.
+#[cfg(feature = "screencast")]
+pub const DEFAULT_SCREENCAST_SCRIPT_NAME: &str = "screencast.sh";
+
+/// Default email script filename.
+#[cfg(feature = "email")]
+pub const DEFAULT_EMAIL_SCRIPT_NAME: &str = "email.sh";
+
+/// Default account script filename.
+#[cfg(feature = "account")]
+pub const DEFAULT_ACCOUNT_SCRIPT_NAME: &str = "account.sh";
+
+/// Default print script filename.
+#[cfg(feature = "print")]
+pub const DEFAULT_PRINT_SCRIPT_NAME: &str = "print.sh";
+
+/// Default background script filename.
+#[cfg(feature = "background")]
+pub const DEFAULT_BACKGROUND_SCRIPT_NAME: &str = "background.sh";
+
 /// Resolved daemon log verbosity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LogLevel {
@@ -129,6 +169,11 @@ impl LogLevel {
         feature = "access",
         feature = "settings",
         feature = "inhibit",
+        feature = "screencast",
+        feature = "email",
+        feature = "account",
+        feature = "print",
+        feature = "background",
     ))]
     #[must_use]
     pub const fn is_debug_or_more(self) -> bool {
@@ -277,6 +322,21 @@ pub struct Settings {
     /// Resolved Inhibit portal configuration.
     #[cfg(feature = "inhibit")]
     pub inhibit: InhibitConfig,
+    /// Resolved Background portal configuration.
+    #[cfg(feature = "background")]
+    pub background: BackgroundConfig,
+    /// Resolved Print portal configuration.
+    #[cfg(feature = "print")]
+    pub print: PrintConfig,
+    /// Resolved Account portal configuration.
+    #[cfg(feature = "account")]
+    pub account: AccountConfig,
+    /// Resolved Email portal configuration.
+    #[cfg(feature = "email")]
+    pub email: EmailConfig,
+    /// Resolved ScreenCast portal configuration.
+    #[cfg(feature = "screencast")]
+    pub screencast: ScreenCastConfig,
 }
 
 impl Settings {
@@ -292,6 +352,11 @@ impl Settings {
             feature = "access",
             feature = "settings",
             feature = "inhibit",
+            feature = "screencast",
+            feature = "email",
+            feature = "account",
+            feature = "print",
+            feature = "background",
         )))]
         let _ = paths;
 
@@ -304,6 +369,11 @@ impl Settings {
             feature = "access",
             feature = "settings",
             feature = "inhibit",
+            feature = "screencast",
+            feature = "email",
+            feature = "account",
+            feature = "print",
+            feature = "background",
         ))]
         let script_dirs = default_script_dirs(paths);
 
@@ -385,7 +455,47 @@ impl Settings {
             inhibit: InhibitConfig {
                 enabled: true,
                 script: PathBuf::from(DEFAULT_INHIBIT_SCRIPT_NAME),
-                script_dirs,
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "background")]
+            background: BackgroundConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_BACKGROUND_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "print")]
+            print: PrintConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_PRINT_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "account")]
+            account: AccountConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_ACCOUNT_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "email")]
+            email: EmailConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_EMAIL_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
+            #[cfg(feature = "screencast")]
+            screencast: ScreenCastConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_SCREENCAST_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
@@ -428,6 +538,26 @@ impl Settings {
         #[cfg(feature = "inhibit")]
         if self.inhibit.enabled {
             out.push("org.freedesktop.impl.portal.Inhibit");
+        }
+        #[cfg(feature = "background")]
+        if self.background.enabled {
+            out.push("org.freedesktop.impl.portal.Background");
+        }
+        #[cfg(feature = "print")]
+        if self.print.enabled {
+            out.push("org.freedesktop.impl.portal.Print");
+        }
+        #[cfg(feature = "account")]
+        if self.account.enabled {
+            out.push("org.freedesktop.impl.portal.Account");
+        }
+        #[cfg(feature = "email")]
+        if self.email.enabled {
+            out.push("org.freedesktop.impl.portal.Email");
+        }
+        #[cfg(feature = "screencast")]
+        if self.screencast.enabled {
+            out.push("org.freedesktop.impl.portal.ScreenCast");
         }
         out
     }
@@ -625,6 +755,71 @@ pub fn resolve(
                 settings.inhibit.extra_env = env;
             }
         }
+
+        #[cfg(feature = "background")]
+        if let Some(section) = cfg.background {
+            if let Some(enabled) = section.enabled {
+                settings.background.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.background.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.background.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "print")]
+        if let Some(section) = cfg.print {
+            if let Some(enabled) = section.enabled {
+                settings.print.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.print.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.print.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "account")]
+        if let Some(section) = cfg.account {
+            if let Some(enabled) = section.enabled {
+                settings.account.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.account.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.account.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "email")]
+        if let Some(section) = cfg.email {
+            if let Some(enabled) = section.enabled {
+                settings.email.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.email.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.email.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "screencast")]
+        if let Some(section) = cfg.screencast {
+            if let Some(enabled) = section.enabled {
+                settings.screencast.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.screencast.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.screencast.extra_env = env;
+            }
+        }
     }
 
     // CLI overrides config file.
@@ -650,6 +845,11 @@ pub fn resolve(
         feature = "access",
         feature = "settings",
         feature = "inhibit",
+        feature = "screencast",
+        feature = "email",
+        feature = "account",
+        feature = "print",
+        feature = "background",
     ))]
     let is_debug = settings.log_level.is_debug_or_more();
 
@@ -684,6 +884,26 @@ pub fn resolve(
     #[cfg(feature = "inhibit")]
     {
         settings.inhibit.debug = is_debug;
+    }
+    #[cfg(feature = "background")]
+    {
+        settings.background.debug = is_debug;
+    }
+    #[cfg(feature = "print")]
+    {
+        settings.print.debug = is_debug;
+    }
+    #[cfg(feature = "account")]
+    {
+        settings.account.debug = is_debug;
+    }
+    #[cfg(feature = "email")]
+    {
+        settings.email.debug = is_debug;
+    }
+    #[cfg(feature = "screencast")]
+    {
+        settings.screencast.debug = is_debug;
     }
 
     Ok(settings)
@@ -734,6 +954,11 @@ fn toml_to_setting_value(
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     let app_cfg = paths.app_config_dir();
@@ -750,6 +975,11 @@ fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     feature = "access",
     feature = "settings",
     feature = "inhibit",
+    feature = "screencast",
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
 ))]
 #[must_use]
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {

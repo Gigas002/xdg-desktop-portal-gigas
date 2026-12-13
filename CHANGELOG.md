@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `org.freedesktop.impl.portal.Lockdown` (feature `lockdown`): the seven `disable-*`
+  properties from a static `[lockdown]` section in `config.toml` (nothing locked by
+  default).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

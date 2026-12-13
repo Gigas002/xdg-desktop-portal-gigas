@@ -144,6 +144,17 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
+    #[cfg(feature = "lockdown")]
+    {
+        let section = &settings.lockdown;
+        writeln!(out)?;
+        writeln!(out, "[lockdown]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        for (name, locked) in section.switches.named() {
+            writeln!(out, "{} = {locked}", name.replace('-', "_"))?;
+        }
+    }
+
     #[cfg(feature = "background")]
     {
         let section = &settings.background;
@@ -288,6 +299,13 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "inhibit.script: {}", resolved.display())?;
     } else {
         writeln!(out, "inhibit: disabled")?;
+    }
+
+    #[cfg(feature = "lockdown")]
+    if settings.lockdown.enabled {
+        writeln!(out, "lockdown: static")?;
+    } else {
+        writeln!(out, "lockdown: disabled")?;
     }
 
     #[cfg(feature = "background")]

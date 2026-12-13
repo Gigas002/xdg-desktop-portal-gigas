@@ -233,6 +233,8 @@ enabled = false
 enabled = false
 [screencast]
 enabled = false
+[lockdown]
+enabled = false
 "#,
     )
     .expect("write config");

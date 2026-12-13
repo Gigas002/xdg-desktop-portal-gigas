@@ -29,6 +29,8 @@ pub mod extract;
 pub mod filechooser;
 #[cfg(feature = "inhibit")]
 pub mod inhibit;
+#[cfg(feature = "lockdown")]
+pub mod lockdown;
 #[cfg(feature = "notification")]
 pub mod notification;
 #[cfg(feature = "print")]
@@ -283,6 +285,14 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         builder = builder.serve_at(
             PORTAL_OBJECT_PATH,
             background::BackgroundInterface::new(service),
+        );
+    }
+
+    #[cfg(feature = "lockdown")]
+    if settings.lockdown.enabled {
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            lockdown::LockdownInterface::new(settings.lockdown.switches),
         );
     }
 

@@ -19,6 +19,8 @@ pub mod error;
 pub mod filechooser;
 #[cfg(feature = "inhibit")]
 pub mod inhibit;
+#[cfg(feature = "lockdown")]
+pub mod lockdown;
 #[cfg(feature = "notification")]
 pub mod notification;
 #[cfg(feature = "print")]
@@ -52,6 +54,8 @@ pub use error::AppError;
 pub use filechooser::{FileChooserConfig, FileChooserResult, FileChooserService};
 #[cfg(feature = "inhibit")]
 pub use inhibit::{InhibitConfig, InhibitService};
+#[cfg(feature = "lockdown")]
+pub use lockdown::{LockdownConfig, LockdownSwitches};
 #[cfg(feature = "notification")]
 pub use notification::{NotificationConfig, NotificationService};
 #[cfg(feature = "print")]

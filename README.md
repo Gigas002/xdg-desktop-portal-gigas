@@ -25,6 +25,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | `org.freedesktop.impl.portal.Account` (`GetUserInformation`) | `account` | `account.sh` | `account-tofi.sh` |
 | `org.freedesktop.impl.portal.Print` (`PreparePrint`, `Print`) | `print` | `print.sh` | `print-lp.sh` |
 | `org.freedesktop.impl.portal.Background` (`GetAppState`, `NotifyBackground`, `EnableAutostart`) | `background` | `background.sh` | `background-hyprland.sh` |
+| `org.freedesktop.impl.portal.Lockdown` (the seven `disable-*` properties) | `lockdown` | *(static TOML)* | *(configured directly in `config.toml`)* |
 
 ## Highlights
 
@@ -91,6 +92,7 @@ org.freedesktop.impl.portal.Email=gigas
 org.freedesktop.impl.portal.Account=gigas
 org.freedesktop.impl.portal.Print=gigas
 org.freedesktop.impl.portal.Background=gigas
+org.freedesktop.impl.portal.Lockdown=gigas
 ```
 
 Then restart the portal service:
@@ -135,6 +137,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `account.script` | `"account.sh"` | Script that answers `GetUserInformation` |
 | `print.script` | `"print.sh"` | Script that picks print settings (`PreparePrint`) and prints (`Print`) |
 | `background.script` | `"background.sh"` | Script that lists app states, asks about background apps and manages autostart |
+| `lockdown.disable_printing`, `lockdown.disable_save_to_disk`, `lockdown.disable_application_handlers`, `lockdown.disable_location`, `lockdown.disable_camera`, `lockdown.disable_microphone`, `lockdown.disable_sound_output` | `false` | What `Lockdown` reports as disabled (its `disable-*` properties); read at startup |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
 ignored.
@@ -237,7 +240,7 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 ## Cargo features
 
 Every portal feature (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
-`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background`) is enabled in `default`. Build any subset with
+`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background`, `lockdown`) is enabled in `default`. Build any subset with
 `--no-default-features --features ...`, or build `--no-default-features` for the minimal
 daemon shell.
 

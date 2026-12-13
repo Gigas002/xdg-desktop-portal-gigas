@@ -17,6 +17,8 @@ pub mod error;
 pub mod filechooser;
 #[cfg(feature = "inhibit")]
 pub mod inhibit;
+#[cfg(feature = "lockdown")]
+pub mod lockdown;
 #[cfg(feature = "notification")]
 pub mod notification;
 pub mod portal;

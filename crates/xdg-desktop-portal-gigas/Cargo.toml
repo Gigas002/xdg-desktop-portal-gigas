@@ -38,6 +38,7 @@ default = [
     "account",
     "print",
     "background",
+    "lockdown",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-app/filechooser",
@@ -90,6 +91,10 @@ print = [
 background = [
     "xdg-desktop-portal-gigas-app/background",
     "xdg-desktop-portal-gigas-core/background",
+]
+lockdown = [
+    "xdg-desktop-portal-gigas-app/lockdown",
+    "xdg-desktop-portal-gigas-core/lockdown",
 ]
 
 [lints]

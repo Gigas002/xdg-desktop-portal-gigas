@@ -113,3 +113,13 @@ enabled = true
 script = "background.sh"
 
 [background.env]
+
+[lockdown]
+enabled = true
+disable_printing = false
+disable_save_to_disk = false
+disable_application_handlers = false
+disable_location = false
+disable_camera = false
+disable_microphone = false
+disable_sound_output = false

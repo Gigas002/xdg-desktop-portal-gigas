@@ -219,3 +219,43 @@ script = "my-screencast.sh"
         );
     }
 }
+
+#[cfg(feature = "lockdown")]
+#[test]
+fn lockdown_switches_come_from_the_config() {
+    let paths = test_paths();
+    let defaults = resolve(&Cli::default(), None, &paths).expect("defaults");
+    assert!(defaults.lockdown.enabled);
+    assert!(defaults.lockdown.switches.named().iter().all(|(_, on)| !on));
+
+    let file = config::parse_str(
+        "[lockdown]\ndisable_camera = true\ndisable_printing = true\n",
+        Path::new("c.toml"),
+    )
+    .expect("parse");
+    let settings = resolve(&Cli::default(), Some(file), &paths).expect("resolve");
+    let locked: Vec<_> = settings
+        .lockdown
+        .switches
+        .named()
+        .into_iter()
+        .filter(|(_, on)| *on)
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(locked, ["disable-printing", "disable-camera"]);
+    assert!(
+        settings
+            .enabled_interfaces()
+            .contains(&"org.freedesktop.impl.portal.Lockdown")
+    );
+
+    let file =
+        config::parse_str("[lockdown]\nenabled = false\n", Path::new("c.toml")).expect("parse");
+    let settings = resolve(&Cli::default(), Some(file), &paths).expect("resolve");
+    assert!(
+        !settings
+            .enabled_interfaces()
+            .contains(&"org.freedesktop.impl.portal.Lockdown")
+    );
+    assert!(config::parse_str("[lockdown]\ndisable_cmaera = true\n", Path::new("c.toml")).is_err());
+}

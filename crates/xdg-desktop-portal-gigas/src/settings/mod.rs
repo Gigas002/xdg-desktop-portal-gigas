@@ -52,6 +52,8 @@ use xdg_desktop_portal_gigas_app::EmailConfig;
 use xdg_desktop_portal_gigas_app::FileChooserConfig;
 #[cfg(feature = "inhibit")]
 use xdg_desktop_portal_gigas_app::InhibitConfig;
+#[cfg(feature = "lockdown")]
+use xdg_desktop_portal_gigas_app::LockdownConfig;
 #[cfg(feature = "notification")]
 use xdg_desktop_portal_gigas_app::NotificationConfig;
 #[cfg(feature = "print")]
@@ -337,6 +339,9 @@ pub struct Settings {
     /// Resolved ScreenCast portal configuration.
     #[cfg(feature = "screencast")]
     pub screencast: ScreenCastConfig,
+    /// Resolved Lockdown portal configuration.
+    #[cfg(feature = "lockdown")]
+    pub lockdown: LockdownConfig,
 }
 
 impl Settings {
@@ -499,6 +504,8 @@ impl Settings {
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
+            #[cfg(feature = "lockdown")]
+            lockdown: LockdownConfig::default(),
         }
     }
 
@@ -558,6 +565,10 @@ impl Settings {
         #[cfg(feature = "screencast")]
         if self.screencast.enabled {
             out.push("org.freedesktop.impl.portal.ScreenCast");
+        }
+        #[cfg(feature = "lockdown")]
+        if self.lockdown.enabled {
+            out.push("org.freedesktop.impl.portal.Lockdown");
         }
         out
     }
@@ -818,6 +829,29 @@ pub fn resolve(
             }
             if let Some(env) = section.env {
                 settings.screencast.extra_env = env;
+            }
+        }
+
+        #[cfg(feature = "lockdown")]
+        if let Some(section) = cfg.lockdown {
+            let lockdown = &mut settings.lockdown;
+            let switches = &mut lockdown.switches;
+            for (value, target) in [
+                (section.enabled, &mut lockdown.enabled),
+                (section.disable_printing, &mut switches.printing),
+                (section.disable_save_to_disk, &mut switches.save_to_disk),
+                (
+                    section.disable_application_handlers,
+                    &mut switches.application_handlers,
+                ),
+                (section.disable_location, &mut switches.location),
+                (section.disable_camera, &mut switches.camera),
+                (section.disable_microphone, &mut switches.microphone),
+                (section.disable_sound_output, &mut switches.sound_output),
+            ] {
+                if let Some(value) = value {
+                    *target = value;
+                }
             }
         }
     }

@@ -288,7 +288,7 @@ Script contract (also in the README's "Script contracts"):
   stays the suggested one). `XDP_GIGAS_MODE=token` gets `XDP_GIGAS_APP_ID` and writes
   `allow` to give that app an install token (anything else denies it).
 
-- [ ] 7.1 Lockdown: the seven `disable-*` properties from `[lockdown]`, across the crates.
+- [x] 7.1 Lockdown: the seven `disable-*` properties from `[lockdown]`, across the crates.
 - [ ] 7.2 DynamicLauncher (`PrepareInstall`, `RequestInstallToken`,
   `SupportedLauncherTypes`), template and `dynamiclauncher-tofi.sh` preset.
 - [ ] 7.3 Live check on Hyprland: the presets with the real tools, through the user's
@@ -321,3 +321,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 6.4 Account: `GetUserInformation` across the three crates, `account.sh` template and `account-tofi.sh` preset; unit + private-bus tests.
 - [x] 6.5 Print: `PreparePrint` (settings + one-use token bound to the app) and `Print` (document fd copied to a temp file) across the three crates, `print.sh` template and `print-lp.sh` preset; unit + private-bus tests (a real fd).
 - [x] 6.6 Background: `GetAppState`, `NotifyBackground`, `EnableAutostart` across the three crates (no `RunningApplicationsChanged`: nothing watches the compositor), `background.sh` template and `background-hyprland.sh` preset; unit + private-bus tests.
+- [x] 7.1 Lockdown: `LockdownSwitches` (core), `LockdownConfig` (app), the seven writable `disable-*` properties (binary; a write stays in memory) from `[lockdown]`; unit + private-bus tests.

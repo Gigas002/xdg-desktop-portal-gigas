@@ -1302,6 +1302,7 @@ mod screencast_dbus {
     feature = "account",
     feature = "print",
     feature = "background",
+    feature = "lockdown",
 ))]
 mod script_portals {
     use std::collections::HashMap;
@@ -1332,6 +1333,11 @@ mod script_portals {
 
     impl Harness {
         pub async fn start(scripts: &[(&str, &str)]) -> Self {
+            Self::start_with_config(scripts, None).await
+        }
+
+        /// Like [`Harness::start`], reading `config` as the portal's `config.toml`.
+        pub async fn start_with_config(scripts: &[(&str, &str)], config: Option<&str>) -> Self {
             let bus = PrivateBus::start();
             let home = tempfile::tempdir().expect("tempdir");
             let app_cfg = home.path().join(".config/xdg-desktop-portal-gigas");
@@ -1350,7 +1356,14 @@ mod script_portals {
                 .receive_name_owner_changed()
                 .await
                 .expect("watch NameOwnerChanged");
-            let portal = PortalGuard::spawn(home.path(), &bus.address, &["--no-config"]);
+            let args: &[&str] = match config {
+                Some(text) => {
+                    fs::write(app_cfg.join("config.toml"), text).expect("write config");
+                    &[]
+                }
+                None => &["--no-config"],
+            };
+            let portal = PortalGuard::spawn(home.path(), &bus.address, args);
             wait_for_owner_change(&mut changes, BUS_NAME).await;
             Self {
                 _bus: bus,
@@ -1651,6 +1664,57 @@ printf 'id=u\nname=%s\nimage=/home/u/.face\n' \"$XDP_GIGAS_REASON\" > \"$XDP_GIG
                 assert_eq!(
                     fs::read_to_string(h.file("autostart-1")).expect("command line"),
                     "flatpak\nrun\norg.a\n"
+                );
+            });
+        }
+    }
+
+    #[cfg(feature = "lockdown")]
+    mod lockdown {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Lockdown";
+
+        #[test]
+        fn the_switches_come_from_the_config_and_writes_stay_in_memory() {
+            run(async {
+                let config = "[lockdown]\ndisable_camera = true\n";
+                let h = Harness::start_with_config(&[], Some(config)).await;
+                let lockdown = h.proxy(IFACE).await;
+                let camera: bool = lockdown
+                    .get_property("disable-camera")
+                    .await
+                    .expect("disable-camera");
+                let printing: bool = lockdown
+                    .get_property("disable-printing")
+                    .await
+                    .expect("disable-printing");
+                assert!(camera);
+                assert!(!printing);
+
+                lockdown
+                    .set_property("disable-printing", true)
+                    .await
+                    .expect("set disable-printing");
+                // Uncached: ask the daemon itself, not the proxy's copy.
+                let reply = h
+                    .conn
+                    .call_method(
+                        Some(BUS_NAME),
+                        "/org/freedesktop/portal/desktop",
+                        Some("org.freedesktop.DBus.Properties"),
+                        "Get",
+                        &(IFACE, "disable-printing"),
+                    )
+                    .await
+                    .expect("Properties.Get");
+                let value: OwnedVariant = reply.body().deserialize().expect("variant");
+                let printing = bool::try_from(value).expect("bool");
+                assert!(printing);
+                assert_eq!(
+                    fs::read_to_string(h.file(".config/xdg-desktop-portal-gigas/config.toml"))
+                        .expect("config"),
+                    config
                 );
             });
         }

@@ -8,12 +8,12 @@ license = "GPL-3.0-or-later"
 description = "Modular script-driven XDG Desktop Portal backend written in Rust"
 keywords = []
 repository = "https://github.com/Gigas002/xdg-desktop-portal-gigas"
-version = "0.2.0"
+version = "0.3.0"
 
 [workspace.dependencies]
 # The workspace's own crates (docs/ARCHITECTURE.md §2, crates/README.md).
-xdg-desktop-portal-gigas-app = { path = "crates/xdg-desktop-portal-gigas-app", version = "0.2.0", default-features = false }
-xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core", version = "0.2.0", default-features = false }
+xdg-desktop-portal-gigas-app = { path = "crates/xdg-desktop-portal-gigas-app", version = "0.3.0", default-features = false }
+xdg-desktop-portal-gigas-core = { path = "crates/xdg-desktop-portal-gigas-core", version = "0.3.0", default-features = false }
 
 clap = { version = "4", features = ["derive"] }
 dirs = "7"

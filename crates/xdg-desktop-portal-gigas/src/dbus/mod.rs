@@ -8,6 +8,8 @@ pub mod account;
 pub mod active;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "background")]
+pub mod background;
 #[cfg(feature = "email")]
 pub mod email;
 #[cfg(any(
@@ -42,6 +44,7 @@ pub mod print;
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 pub mod request;
 #[cfg(any(
@@ -56,6 +59,7 @@ pub mod request;
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 pub mod runner;
 #[cfg(feature = "screencast")]
@@ -84,6 +88,7 @@ use std::pin::Pin;
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 use std::sync::Arc;
 
@@ -153,6 +158,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         feature = "email",
         feature = "account",
         feature = "print",
+        feature = "background",
     ))]
     let script_runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
 
@@ -265,6 +271,19 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
             script_runner.clone(),
         ));
         builder = builder.serve_at(PORTAL_OBJECT_PATH, print::PrintInterface::new(service));
+    }
+
+    #[cfg(feature = "background")]
+    if settings.background.enabled {
+        use xdg_desktop_portal_gigas_app::BackgroundService;
+        let service = Arc::new(BackgroundService::new(
+            settings.background.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(
+            PORTAL_OBJECT_PATH,
+            background::BackgroundInterface::new(service),
+        );
     }
 
     #[cfg(any(feature = "inhibit", feature = "screencast"))]

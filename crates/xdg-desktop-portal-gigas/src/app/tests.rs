@@ -91,6 +91,10 @@ fn check_config_validates_configured_script() {
     {
         settings.inhibit.enabled = false;
     }
+    #[cfg(feature = "background")]
+    {
+        settings.background.enabled = false;
+    }
     #[cfg(feature = "print")]
     {
         settings.print.enabled = false;

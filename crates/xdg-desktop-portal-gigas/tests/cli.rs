@@ -116,6 +116,7 @@ fn example_config_and_example_scripts_are_valid() {
         "notification.sh",
         "access.sh",
         "inhibit.sh",
+        "background.sh",
         "print.sh",
         "account.sh",
         "email.sh",
@@ -133,6 +134,7 @@ fn example_config_and_example_scripts_are_valid() {
         "access-tofi.sh",
         "inhibit-systemd.sh",
         "screencast-waycast-tofi.sh",
+        "background-hyprland.sh",
         "print-lp.sh",
         "account-tofi.sh",
         "email-xdg-email.sh",
@@ -220,6 +222,8 @@ enabled = false
 enabled = true
 color_scheme = "dark"
 [inhibit]
+enabled = false
+[background]
 enabled = false
 [print]
 enabled = false

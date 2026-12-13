@@ -1297,9 +1297,13 @@ mod screencast_dbus {
 }
 
 /// Email, Account, Print and Background: a call, a script, a response.
+#[cfg(any(
+    feature = "email",
+    feature = "account",
+    feature = "print",
+    feature = "background",
+))]
 mod script_portals {
-    #![allow(dead_code)]
-
     use std::collections::HashMap;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
@@ -1600,6 +1604,54 @@ printf 'id=u\nname=%s\nimage=/home/u/.face\n' \"$XDP_GIGAS_REASON\" > \"$XDP_GIG
                     .await
                     .expect("PreparePrint");
                 assert_eq!(code, 1);
+            });
+        }
+    }
+
+    #[cfg(feature = "background")]
+    mod background {
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Background";
+
+        const SCRIPT: &str = "#!/bin/sh\nset -eu\ncase \"$XDP_GIGAS_MODE\" in\n\
+            app-state) printf 'firefox active\\norg.a background\\n' > \"$XDP_GIGAS_OUT\" ;;\n\
+            notify) [ \"$XDP_GIGAS_APP_ID\" = org.a ] && echo forbid > \"$XDP_GIGAS_OUT\" ;;\n\
+            autostart) cp \"$XDP_GIGAS_COMMANDLINE_FILE\" \"$HOME/autostart-$XDP_GIGAS_ENABLE\" ;;\n\
+            esac\n";
+
+        #[test]
+        fn app_state_notify_and_autostart_go_through_the_script() {
+            run(async {
+                let h = Harness::start(&[("background.sh", SCRIPT)]).await;
+                let background = h.proxy(IFACE).await;
+
+                let states: Results = background
+                    .call("GetAppState", &())
+                    .await
+                    .expect("GetAppState");
+                assert_eq!(u32::try_from(states["firefox"].try_clone().unwrap()), Ok(2));
+                assert_eq!(u32::try_from(states["org.a"].try_clone().unwrap()), Ok(0));
+
+                let (code, results): (u32, Results) = background
+                    .call("NotifyBackground", &(path("/r/b1"), "org.a", "A"))
+                    .await
+                    .expect("NotifyBackground");
+                assert_eq!(code, 0);
+                assert_eq!(u32::try_from(results["result"].try_clone().unwrap()), Ok(0));
+
+                let enabled: bool = background
+                    .call(
+                        "EnableAutostart",
+                        &("org.a", true, vec!["flatpak", "run", "org.a"], 0u32),
+                    )
+                    .await
+                    .expect("EnableAutostart");
+                assert!(enabled);
+                assert_eq!(
+                    fs::read_to_string(h.file("autostart-1")).expect("command line"),
+                    "flatpak\nrun\norg.a\n"
+                );
             });
         }
     }

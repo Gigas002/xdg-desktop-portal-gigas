@@ -8,6 +8,8 @@ pub mod access;
 pub mod account;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "background")]
+pub mod background;
 #[cfg(feature = "email")]
 pub mod email;
 pub mod error;

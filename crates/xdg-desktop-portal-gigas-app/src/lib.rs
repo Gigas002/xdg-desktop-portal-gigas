@@ -9,6 +9,8 @@ pub mod access;
 pub mod account;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
+#[cfg(feature = "background")]
+pub mod background;
 pub mod cancel;
 #[cfg(feature = "email")]
 pub mod email;
@@ -40,6 +42,8 @@ pub use access::{AccessConfig, AccessResult, AccessService};
 pub use account::{AccountConfig, AccountService};
 #[cfg(feature = "appchooser")]
 pub use appchooser::{AppChooserConfig, AppChooserResult, AppChooserService};
+#[cfg(feature = "background")]
+pub use background::{BackgroundConfig, BackgroundService};
 pub use cancel::CancelToken;
 #[cfg(feature = "email")]
 pub use email::{EmailConfig, EmailService};

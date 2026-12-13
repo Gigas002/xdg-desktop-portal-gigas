@@ -15,6 +15,7 @@
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 use std::collections::BTreeMap;
 use std::fmt;
@@ -31,6 +32,7 @@ use std::fmt;
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 use std::path::Path;
 use std::path::PathBuf;
@@ -42,6 +44,8 @@ use xdg_desktop_portal_gigas_app::AccessConfig;
 use xdg_desktop_portal_gigas_app::AccountConfig;
 #[cfg(feature = "appchooser")]
 use xdg_desktop_portal_gigas_app::AppChooserConfig;
+#[cfg(feature = "background")]
+use xdg_desktop_portal_gigas_app::BackgroundConfig;
 #[cfg(feature = "email")]
 use xdg_desktop_portal_gigas_app::EmailConfig;
 #[cfg(feature = "filechooser")]
@@ -122,6 +126,10 @@ pub const DEFAULT_ACCOUNT_SCRIPT_NAME: &str = "account.sh";
 #[cfg(feature = "print")]
 pub const DEFAULT_PRINT_SCRIPT_NAME: &str = "print.sh";
 
+/// Default background script filename.
+#[cfg(feature = "background")]
+pub const DEFAULT_BACKGROUND_SCRIPT_NAME: &str = "background.sh";
+
 /// Resolved daemon log verbosity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LogLevel {
@@ -165,6 +173,7 @@ impl LogLevel {
         feature = "email",
         feature = "account",
         feature = "print",
+        feature = "background",
     ))]
     #[must_use]
     pub const fn is_debug_or_more(self) -> bool {
@@ -313,6 +322,9 @@ pub struct Settings {
     /// Resolved Inhibit portal configuration.
     #[cfg(feature = "inhibit")]
     pub inhibit: InhibitConfig,
+    /// Resolved Background portal configuration.
+    #[cfg(feature = "background")]
+    pub background: BackgroundConfig,
     /// Resolved Print portal configuration.
     #[cfg(feature = "print")]
     pub print: PrintConfig,
@@ -344,6 +356,7 @@ impl Settings {
             feature = "email",
             feature = "account",
             feature = "print",
+            feature = "background",
         )))]
         let _ = paths;
 
@@ -360,6 +373,7 @@ impl Settings {
             feature = "email",
             feature = "account",
             feature = "print",
+            feature = "background",
         ))]
         let script_dirs = default_script_dirs(paths);
 
@@ -445,6 +459,14 @@ impl Settings {
                 debug: false,
                 extra_env: BTreeMap::new(),
             },
+            #[cfg(feature = "background")]
+            background: BackgroundConfig {
+                enabled: true,
+                script: PathBuf::from(DEFAULT_BACKGROUND_SCRIPT_NAME),
+                script_dirs: script_dirs.clone(),
+                debug: false,
+                extra_env: BTreeMap::new(),
+            },
             #[cfg(feature = "print")]
             print: PrintConfig {
                 enabled: true,
@@ -516,6 +538,10 @@ impl Settings {
         #[cfg(feature = "inhibit")]
         if self.inhibit.enabled {
             out.push("org.freedesktop.impl.portal.Inhibit");
+        }
+        #[cfg(feature = "background")]
+        if self.background.enabled {
+            out.push("org.freedesktop.impl.portal.Background");
         }
         #[cfg(feature = "print")]
         if self.print.enabled {
@@ -730,6 +756,19 @@ pub fn resolve(
             }
         }
 
+        #[cfg(feature = "background")]
+        if let Some(section) = cfg.background {
+            if let Some(enabled) = section.enabled {
+                settings.background.enabled = enabled;
+            }
+            if let Some(script) = section.script {
+                settings.background.script = expand_tilde(&script, &paths.home_dir);
+            }
+            if let Some(env) = section.env {
+                settings.background.extra_env = env;
+            }
+        }
+
         #[cfg(feature = "print")]
         if let Some(section) = cfg.print {
             if let Some(enabled) = section.enabled {
@@ -810,6 +849,7 @@ pub fn resolve(
         feature = "email",
         feature = "account",
         feature = "print",
+        feature = "background",
     ))]
     let is_debug = settings.log_level.is_debug_or_more();
 
@@ -844,6 +884,10 @@ pub fn resolve(
     #[cfg(feature = "inhibit")]
     {
         settings.inhibit.debug = is_debug;
+    }
+    #[cfg(feature = "background")]
+    {
+        settings.background.debug = is_debug;
     }
     #[cfg(feature = "print")]
     {
@@ -914,6 +958,7 @@ fn toml_to_setting_value(
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     let app_cfg = paths.app_config_dir();
@@ -934,6 +979,7 @@ fn default_script_dirs(paths: &SystemPaths) -> Vec<PathBuf> {
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 #[must_use]
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {

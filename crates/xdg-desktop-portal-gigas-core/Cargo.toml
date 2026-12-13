@@ -24,6 +24,7 @@ default = [
     "email",
     "account",
     "print",
+    "background",
 ]
 filechooser = []
 screenshot = []
@@ -37,6 +38,7 @@ screencast = []
 email = []
 account = []
 print = []
+background = []
 
 [lints]
 workspace = true

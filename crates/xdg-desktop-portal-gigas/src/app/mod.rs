@@ -144,6 +144,16 @@ fn print_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         print_extra_env(out, "inhibit", &inhibit_cfg.extra_env)?;
     }
 
+    #[cfg(feature = "background")]
+    {
+        let section = &settings.background;
+        writeln!(out)?;
+        writeln!(out, "[background]")?;
+        writeln!(out, "enabled = {}", section.enabled)?;
+        writeln!(out, "script = {:?}", section.script.display().to_string())?;
+        print_extra_env(out, "background", &section.extra_env)?;
+    }
+
     #[cfg(feature = "print")]
     {
         let section = &settings.print;
@@ -280,6 +290,16 @@ fn check_config(settings: &Settings, out: &mut impl Write) -> Result<(), CliErro
         writeln!(out, "inhibit: disabled")?;
     }
 
+    #[cfg(feature = "background")]
+    if settings.background.enabled {
+        use xdg_desktop_portal_gigas_app::{BackgroundService, StdScriptRunner};
+        let service = BackgroundService::new(settings.background.clone(), StdScriptRunner);
+        let resolved = service.validate_script()?;
+        writeln!(out, "background.script: {}", resolved.display())?;
+    } else {
+        writeln!(out, "background: disabled")?;
+    }
+
     #[cfg(feature = "print")]
     if settings.print.enabled {
         use xdg_desktop_portal_gigas_app::{PrintService, StdScriptRunner};
@@ -358,6 +378,7 @@ fn format_paths(paths: &[std::path::PathBuf]) -> String {
     feature = "email",
     feature = "account",
     feature = "print",
+    feature = "background",
 ))]
 fn print_extra_env(
     out: &mut impl Write,

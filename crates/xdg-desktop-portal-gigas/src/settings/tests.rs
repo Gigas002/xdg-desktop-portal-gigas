@@ -133,6 +133,9 @@ text-scaling-factor = 1
 [inhibit]
 script = "my-inhibit.sh"
 
+[background]
+script = "my-background.sh"
+
 [print]
 script = "my-print.sh"
 

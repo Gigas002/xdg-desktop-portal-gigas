@@ -31,7 +31,8 @@ Modules:
   - [`email`](src/email/mod.rs): `EmailService` (body and attachment list in temp files).
   - [`account`](src/account/mod.rs): `AccountService`.
   - [`print`](src/print/mod.rs): `PrintService` (one-use tokens bound to the app, at most `MAX_PRINT_TOKENS`).
+  - [`background`](src/background/mod.rs): `BackgroundService`.
 
 Features: `filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`, `access`,
-`settings`, `inhibit`, `screencast`, `email`, `account`, `print` (all enabled in `default`, forwarding matching features to
+`settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background` (all enabled in `default`, forwarding matching features to
 `xdg-desktop-portal-gigas-core`).

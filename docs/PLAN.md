@@ -265,7 +265,7 @@ Script contracts (each also in the README's "Script contracts"):
 - [x] 6.4 Account (`GetUserInformation`), template and `account-tofi.sh` preset.
 - [x] 6.5 Print (`PreparePrint`, `Print`: the document's fd copied to a temp file),
   template and `print-lp.sh` preset.
-- [ ] 6.6 Background (`GetAppState`, `NotifyBackground`, `EnableAutostart`), template and
+- [x] 6.6 Background (`GetAppState`, `NotifyBackground`, `EnableAutostart`), template and
   `background-hyprland.sh` preset.
 
 ## Verification
@@ -294,3 +294,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 6.3 Email: `ComposeEmail` across the three crates, `email.sh` template and `email-xdg-email.sh` preset; unit + private-bus tests.
 - [x] 6.4 Account: `GetUserInformation` across the three crates, `account.sh` template and `account-tofi.sh` preset; unit + private-bus tests.
 - [x] 6.5 Print: `PreparePrint` (settings + one-use token bound to the app) and `Print` (document fd copied to a temp file) across the three crates, `print.sh` template and `print-lp.sh` preset; unit + private-bus tests (a real fd).
+- [x] 6.6 Background: `GetAppState`, `NotifyBackground`, `EnableAutostart` across the three crates (no `RunningApplicationsChanged`: nothing watches the compositor), `background.sh` template and `background-hyprland.sh` preset; unit + private-bus tests.

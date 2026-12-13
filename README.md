@@ -24,6 +24,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | `org.freedesktop.impl.portal.Email` (`ComposeEmail`) | `email` | `email.sh` | `email-xdg-email.sh` |
 | `org.freedesktop.impl.portal.Account` (`GetUserInformation`) | `account` | `account.sh` | `account-tofi.sh` |
 | `org.freedesktop.impl.portal.Print` (`PreparePrint`, `Print`) | `print` | `print.sh` | `print-lp.sh` |
+| `org.freedesktop.impl.portal.Background` (`GetAppState`, `NotifyBackground`, `EnableAutostart`) | `background` | `background.sh` | `background-hyprland.sh` |
 
 ## Highlights
 
@@ -89,6 +90,7 @@ org.freedesktop.impl.portal.ScreenCast=gigas
 org.freedesktop.impl.portal.Email=gigas
 org.freedesktop.impl.portal.Account=gigas
 org.freedesktop.impl.portal.Print=gigas
+org.freedesktop.impl.portal.Background=gigas
 ```
 
 Then restart the portal service:
@@ -132,6 +134,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `email.script` | `"email.sh"` | Script that hands `ComposeEmail` to your mail client |
 | `account.script` | `"account.sh"` | Script that answers `GetUserInformation` |
 | `print.script` | `"print.sh"` | Script that picks print settings (`PreparePrint`) and prints (`Print`) |
+| `background.script` | `"background.sh"` | Script that lists app states, asks about background apps and manages autostart |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
 ignored.
@@ -202,6 +205,14 @@ exported with `XDP_GIGAS_*` contract variables taking precedence.
   `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. On `prepare`, write the chosen settings to
   `$XDP_GIGAS_OUT` (nothing cancels); the daemon returns them with a token, which hands them
   to one later `Print` of the same app. On `print`, print the file; write `cancel` to cancel.
+- **Background (`background.sh`)**: receives `XDP_GIGAS_MODE` (`app-state`|`notify`|`autostart`),
+  `XDP_GIGAS_OUT`, `XDP_GIGAS_DEBUG`; on `notify` also `XDP_GIGAS_APP_ID` and `XDP_GIGAS_NAME`;
+  on `autostart` also `XDP_GIGAS_APP_ID`, `XDP_GIGAS_ENABLE`, `XDP_GIGAS_COMMANDLINE_FILE` (one
+  argument per line) and `XDP_GIGAS_DBUS_ACTIVATABLE`. On `app-state`, write
+  `<app id> <background|running|active>` lines (an app not listed counts as background); on
+  `notify`, write `allow`, `forbid` or `allow-once` (nothing is `allow-once`); on `autostart`,
+  add or remove the entry. `RunningApplicationsChanged` is never emitted: the frontend polls
+  `GetAppState`.
 
 See the commented templates in [`examples/`](examples/) and ready-to-use scripts in
 [`examples/presets/`](examples/presets/) for complete examples.
@@ -226,7 +237,7 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 ## Cargo features
 
 Every portal feature (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
-`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`) is enabled in `default`. Build any subset with
+`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`, `background`) is enabled in `default`. Build any subset with
 `--no-default-features --features ...`, or build `--no-default-features` for the minimal
 daemon shell.
 

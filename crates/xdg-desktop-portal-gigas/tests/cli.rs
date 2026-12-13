@@ -284,4 +284,3 @@ fn shipped_scripts_pass_tofi_only_flags_tofi_rs_accepts() {
         }
     }
 }
-

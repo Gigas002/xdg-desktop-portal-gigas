@@ -20,6 +20,7 @@ pub mod email;
     feature = "screencast",
     feature = "email",
     feature = "account",
+    feature = "print",
 ))]
 pub mod extract;
 #[cfg(feature = "filechooser")]
@@ -28,6 +29,8 @@ pub mod filechooser;
 pub mod inhibit;
 #[cfg(feature = "notification")]
 pub mod notification;
+#[cfg(feature = "print")]
+pub mod print;
 #[cfg(any(
     feature = "filechooser",
     feature = "screenshot",
@@ -38,6 +41,7 @@ pub mod notification;
     feature = "screencast",
     feature = "email",
     feature = "account",
+    feature = "print",
 ))]
 pub mod request;
 #[cfg(any(
@@ -51,6 +55,7 @@ pub mod request;
     feature = "inhibit",
     feature = "email",
     feature = "account",
+    feature = "print",
 ))]
 pub mod runner;
 #[cfg(feature = "screencast")]
@@ -78,6 +83,7 @@ use std::pin::Pin;
     feature = "screencast",
     feature = "email",
     feature = "account",
+    feature = "print",
 ))]
 use std::sync::Arc;
 
@@ -146,6 +152,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
         feature = "inhibit",
         feature = "email",
         feature = "account",
+        feature = "print",
     ))]
     let script_runner = runner::TokioScriptRunner::new(tokio::runtime::Handle::current());
 
@@ -248,6 +255,16 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
             script_runner.clone(),
         ));
         builder = builder.serve_at(PORTAL_OBJECT_PATH, account::AccountInterface::new(service));
+    }
+
+    #[cfg(feature = "print")]
+    if settings.print.enabled {
+        use xdg_desktop_portal_gigas_app::PrintService;
+        let service = Arc::new(PrintService::new(
+            settings.print.clone(),
+            script_runner.clone(),
+        ));
+        builder = builder.serve_at(PORTAL_OBJECT_PATH, print::PrintInterface::new(service));
     }
 
     #[cfg(any(feature = "inhibit", feature = "screencast"))]

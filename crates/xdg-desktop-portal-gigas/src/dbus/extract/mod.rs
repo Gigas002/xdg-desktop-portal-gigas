@@ -10,6 +10,7 @@
     feature = "screencast",
     feature = "email",
     feature = "account",
+    feature = "print",
 ))]
 use zbus::OwnedVariant;
 
@@ -55,7 +56,7 @@ pub fn extract_strings(key: &str, val: &OwnedVariant) -> Result<Vec<String>, Str
 }
 
 /// Extracts a `u32` option from an `a{sv}` dictionary.
-#[cfg(feature = "screencast")]
+#[cfg(any(feature = "screencast", feature = "print"))]
 pub fn extract_u32(key: &str, val: &OwnedVariant) -> Result<u32, String> {
     let cloned = val
         .try_clone()

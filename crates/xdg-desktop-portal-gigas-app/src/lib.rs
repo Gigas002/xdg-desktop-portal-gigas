@@ -19,6 +19,8 @@ pub mod filechooser;
 pub mod inhibit;
 #[cfg(feature = "notification")]
 pub mod notification;
+#[cfg(feature = "print")]
+pub mod print;
 pub mod resolver;
 pub mod runner;
 #[cfg(feature = "screencast")]
@@ -48,6 +50,10 @@ pub use filechooser::{FileChooserConfig, FileChooserResult, FileChooserService};
 pub use inhibit::{InhibitConfig, InhibitService};
 #[cfg(feature = "notification")]
 pub use notification::{NotificationConfig, NotificationService};
+#[cfg(feature = "print")]
+pub use print::{
+    MAX_PRINT_TOKENS, PrepareRequest, Prepared, PrintConfig, PrintRequest, PrintService,
+};
 pub use resolver::resolve_script;
 pub use runner::{
     MAX_CAPTURED_STDERR_BYTES, MAX_SCRIPT_OUTPUT_BYTES, RunOutcome, ScriptRunner, StdScriptRunner,

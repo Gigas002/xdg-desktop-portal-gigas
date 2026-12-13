@@ -18,6 +18,8 @@ pub mod inhibit;
 #[cfg(feature = "notification")]
 pub mod notification;
 pub mod portal;
+#[cfg(feature = "print")]
+pub mod print;
 #[cfg(feature = "screencast")]
 pub mod screencast;
 #[cfg(feature = "screenshot")]

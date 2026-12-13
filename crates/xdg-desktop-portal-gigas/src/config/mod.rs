@@ -31,6 +31,8 @@ pub struct FileConfig {
     pub settings: Option<SettingsFileConfig>,
     /// Optional `[inhibit]` section.
     pub inhibit: Option<InhibitFileConfig>,
+    /// Optional `[print]` section.
+    pub print: Option<PrintFileConfig>,
     /// Optional `[account]` section.
     pub account: Option<AccountFileConfig>,
     /// Optional `[email]` section.
@@ -186,6 +188,18 @@ pub struct AccountFileConfig {
     /// Whether this portal is active at runtime (default `true`).
     pub enabled: Option<bool>,
     /// Script name or path (default `"account.sh"`).
+    pub script: Option<String>,
+    /// Extra environment variables passed to the script.
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+/// Raw `[print]` TOML section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrintFileConfig {
+    /// Whether this portal is active at runtime (default `true`).
+    pub enabled: Option<bool>,
+    /// Script name or path (default `"print.sh"`).
     pub script: Option<String>,
     /// Extra environment variables passed to the script.
     pub env: Option<BTreeMap<String, String>>,

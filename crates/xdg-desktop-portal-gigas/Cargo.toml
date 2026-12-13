@@ -36,6 +36,7 @@ default = [
     "screencast",
     "email",
     "account",
+    "print",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-app/filechooser",
@@ -80,6 +81,10 @@ email = [
 account = [
     "xdg-desktop-portal-gigas-app/account",
     "xdg-desktop-portal-gigas-core/account",
+]
+print = [
+    "xdg-desktop-portal-gigas-app/print",
+    "xdg-desktop-portal-gigas-core/print",
 ]
 
 [lints]

@@ -23,6 +23,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | `org.freedesktop.impl.portal.ScreenCast` (`CreateSession`, `SelectSources`, `Start`, `Session.Close`; monitors, regions and windows; restore tokens) | `screencast` | `screencast.sh` | `screencast-waycast-tofi.sh` |
 | `org.freedesktop.impl.portal.Email` (`ComposeEmail`) | `email` | `email.sh` | `email-xdg-email.sh` |
 | `org.freedesktop.impl.portal.Account` (`GetUserInformation`) | `account` | `account.sh` | `account-tofi.sh` |
+| `org.freedesktop.impl.portal.Print` (`PreparePrint`, `Print`) | `print` | `print.sh` | `print-lp.sh` |
 
 ## Highlights
 
@@ -87,6 +88,7 @@ org.freedesktop.impl.portal.Inhibit=gigas
 org.freedesktop.impl.portal.ScreenCast=gigas
 org.freedesktop.impl.portal.Email=gigas
 org.freedesktop.impl.portal.Account=gigas
+org.freedesktop.impl.portal.Print=gigas
 ```
 
 Then restart the portal service:
@@ -129,6 +131,7 @@ Copy [`examples/config.toml`](examples/config.toml) to
 | `screencast.script` | `"screencast.sh"` | Script that picks and streams for `ScreenCast.Start`, held until `Session.Close` |
 | `email.script` | `"email.sh"` | Script that hands `ComposeEmail` to your mail client |
 | `account.script` | `"account.sh"` | Script that answers `GetUserInformation` |
+| `print.script` | `"print.sh"` | Script that picks print settings (`PreparePrint`) and prints (`Print`) |
 
 Unknown keys in `config.toml` are rejected with exit code `2` so typos are never silently
 ignored.
@@ -192,6 +195,13 @@ exported with `XDP_GIGAS_*` contract variables taking precedence.
   `XDP_GIGAS_OUT`, `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. Write `id=`, `name=` and optionally
   `image=` (an absolute path or `file://` URI) lines to `$XDP_GIGAS_OUT` to share; nothing
   declines.
+- **Print (`print.sh`)**: receives `XDP_GIGAS_MODE` (`prepare`|`print`), `XDP_GIGAS_TITLE`,
+  `XDP_GIGAS_SETTINGS_FILE` (`key=value` lines with GTK keys such as `printer`, `n-copies`,
+  `duplex`: the app's on `prepare`, the chosen ones on `print`, empty when the app skipped
+  `PreparePrint`), `XDP_GIGAS_FILE` (the document, on `print`), `XDP_GIGAS_OUT`,
+  `XDP_GIGAS_APP_ID`, `XDP_GIGAS_DEBUG`. On `prepare`, write the chosen settings to
+  `$XDP_GIGAS_OUT` (nothing cancels); the daemon returns them with a token, which hands them
+  to one later `Print` of the same app. On `print`, print the file; write `cancel` to cancel.
 
 See the commented templates in [`examples/`](examples/) and ready-to-use scripts in
 [`examples/presets/`](examples/presets/) for complete examples.
@@ -216,7 +226,7 @@ xdg-desktop-portal-gigas --no-config         # ignore default config file
 ## Cargo features
 
 Every portal feature (`filechooser`, `screenshot`, `appchooser`, `wallpaper`, `notification`,
-`access`, `settings`, `inhibit`, `screencast`, `email`, `account`) is enabled in `default`. Build any subset with
+`access`, `settings`, `inhibit`, `screencast`, `email`, `account`, `print`) is enabled in `default`. Build any subset with
 `--no-default-features --features ...`, or build `--no-default-features` for the minimal
 daemon shell.
 

@@ -1497,4 +1497,110 @@ printf 'id=u\nname=%s\nimage=/home/u/.face\n' \"$XDP_GIGAS_REASON\" > \"$XDP_GIG
             });
         }
     }
+
+    #[cfg(feature = "print")]
+    mod print {
+        use std::io::{Seek, Write};
+
+        use zbus::Fd;
+
+        use super::*;
+
+        const IFACE: &str = "org.freedesktop.impl.portal.Print";
+
+        #[test]
+        fn prepare_then_print_with_the_token_prints_the_document_with_the_chosen_settings() {
+            run(async {
+                let seen = tempfile::tempdir().expect("tempdir");
+                let log = seen.path().join("seen");
+                let script = format!(
+                    "#!/bin/sh\nset -eu\nif [ \"$XDP_GIGAS_MODE\" = prepare ]; then\n  \
+                     cat \"$XDP_GIGAS_SETTINGS_FILE\" > \"$XDP_GIGAS_OUT\"\n  echo printer=Laser >> \"$XDP_GIGAS_OUT\"\nelse\n  \
+                     {{ cat \"$XDP_GIGAS_SETTINGS_FILE\"; cat \"$XDP_GIGAS_FILE\"; }} > '{}'\nfi\n",
+                    log.display()
+                );
+                let h = Harness::start(&[("print.sh", &script)]).await;
+                let print = h.proxy(IFACE).await;
+                let mut settings = Results::new();
+                settings.insert("n-copies".into(), ov("2"));
+                let mut page_setup = Results::new();
+                page_setup.insert("Width".into(), ov(210.0f64));
+                let (code, results): (u32, Results) = print
+                    .call(
+                        "PreparePrint",
+                        &(
+                            path("/r/p1"),
+                            "org.test.App",
+                            "",
+                            "Doc",
+                            settings,
+                            page_setup,
+                            Results::new(),
+                        ),
+                    )
+                    .await
+                    .expect("PreparePrint");
+                assert_eq!(code, 0);
+                let chosen = format!("{:?}", results["settings"]);
+                assert!(
+                    chosen.contains("Laser") && chosen.contains("n-copies"),
+                    "{chosen}"
+                );
+                assert!(format!("{:?}", results["page-setup"]).contains("210"));
+                let token = u32::try_from(results["token"].try_clone().unwrap()).unwrap();
+
+                let mut document = tempfile::tempfile().expect("document");
+                document
+                    .write_all(b"%PDF-1.7 body")
+                    .expect("write document");
+                document.rewind().expect("rewind");
+                let mut options = Results::new();
+                options.insert("token".into(), ov(token));
+                let (code, _): (u32, Results) = print
+                    .call(
+                        "Print",
+                        &(
+                            path("/r/p2"),
+                            "org.test.App",
+                            "",
+                            "Doc",
+                            Fd::from(&document),
+                            options,
+                        ),
+                    )
+                    .await
+                    .expect("Print");
+                assert_eq!(code, 0);
+                assert_eq!(
+                    fs::read_to_string(&log).expect("seen"),
+                    "n-copies=2\nprinter=Laser\n%PDF-1.7 body"
+                );
+            });
+        }
+
+        #[test]
+        fn an_empty_prepare_cancels() {
+            run(async {
+                let h = Harness::start(&[("print.sh", "#!/bin/sh\n")]).await;
+                let (code, _): (u32, Results) = h
+                    .proxy(IFACE)
+                    .await
+                    .call(
+                        "PreparePrint",
+                        &(
+                            path("/r/p3"),
+                            "",
+                            "",
+                            "",
+                            Results::new(),
+                            Results::new(),
+                            Results::new(),
+                        ),
+                    )
+                    .await
+                    .expect("PreparePrint");
+                assert_eq!(code, 1);
+            });
+        }
+    }
 }

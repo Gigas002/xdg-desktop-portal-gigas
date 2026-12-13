@@ -101,3 +101,9 @@ enabled = true
 script = "account.sh"
 
 [account.env]
+
+[print]
+enabled = true
+script = "print.sh"
+
+[print.env]

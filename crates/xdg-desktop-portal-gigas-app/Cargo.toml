@@ -29,6 +29,7 @@ default = [
     "screencast",
     "email",
     "account",
+    "print",
 ]
 filechooser = [
     "xdg-desktop-portal-gigas-core/filechooser",
@@ -78,6 +79,10 @@ email = [
 ]
 account = [
     "xdg-desktop-portal-gigas-core/account",
+    "dep:tempfile",
+]
+print = [
+    "xdg-desktop-portal-gigas-core/print",
     "dep:tempfile",
 ]
 

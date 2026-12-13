@@ -263,7 +263,7 @@ Script contracts (each also in the README's "Script contracts"):
   `screencast-waycast-tofi.sh` preset (outputs, windows and a waysip region).
 - [x] 6.3 Email (`ComposeEmail`), template and `email-xdg-email.sh` preset.
 - [x] 6.4 Account (`GetUserInformation`), template and `account-tofi.sh` preset.
-- [ ] 6.5 Print (`PreparePrint`, `Print`: the document's fd copied to a temp file),
+- [x] 6.5 Print (`PreparePrint`, `Print`: the document's fd copied to a temp file),
   template and `print-lp.sh` preset.
 - [ ] 6.6 Background (`GetAppState`, `NotifyBackground`, `EnableAutostart`), template and
   `background-hyprland.sh` preset.
@@ -293,3 +293,4 @@ Also note plan changes here, with the reason. Newest last. -->
 - [x] 6.2 ScreenCast: core, `-app` `StreamRunner` port, binary `dbus/stream` + `dbus/screencast`, config, template and Hyprland preset; unit + private-bus tests.
 - [x] 6.3 Email: `ComposeEmail` across the three crates, `email.sh` template and `email-xdg-email.sh` preset; unit + private-bus tests.
 - [x] 6.4 Account: `GetUserInformation` across the three crates, `account.sh` template and `account-tofi.sh` preset; unit + private-bus tests.
+- [x] 6.5 Print: `PreparePrint` (settings + one-use token bound to the app) and `Print` (document fd copied to a temp file) across the three crates, `print.sh` template and `print-lp.sh` preset; unit + private-bus tests (a real fd).

@@ -21,9 +21,9 @@ if [ "${XDP_GIGAS_INTERACTIVE:-0}" = "1" ]; then
         : > "$out"
         exit 0
     fi
-    wayshot -G "$geom" --encoding png "$image_out"
+    wayshot --no-config -G "$geom" --encoding png "$image_out"
 else
-    wayshot --encoding png "$image_out"
+    wayshot --no-config --encoding png "$image_out"
 fi
 
 printf '%s\n' "$image_out" > "$out"

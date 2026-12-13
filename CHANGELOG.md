@@ -24,6 +24,8 @@ All notable changes to this project will be documented in this file.
   both presets cancelled at once. They now use `wayfreeze -- waysip -d` and
   `waysip -p | waypicker -f hex`; `colorpicker-wayshot.sh` is now
   `colorpicker-waypicker.sh`.
+- The screenshot and screencast presets run `wayshot --no-config`: a personal or older
+  `~/.config/wayshot/config.toml` made every portal screenshot fail.
 
 ## [0.3.0] - 2026-12-13
 

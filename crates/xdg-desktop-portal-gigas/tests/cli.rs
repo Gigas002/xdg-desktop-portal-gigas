@@ -262,7 +262,8 @@ enabled = false
 /// Regression: the presets used flags the tools no longer take, so their menus and
 /// pickers failed before showing: `--prompt-text` (tofi-rs, the `tofi` they target, takes
 /// prompts from its own config and theme only), `waysip --freeze` (moved to `wayfreeze`)
-/// and `wayshot --color` (moved to `waypicker`).
+/// and `wayshot --color` (moved to `waypicker`). And `wayshot` without `--no-config` read the
+/// user's own wayshot config, so an old or personal one broke the portal's screenshots.
 #[test]
 fn shipped_scripts_pass_only_flags_their_tools_accept() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
@@ -297,6 +298,14 @@ fn shipped_scripts_pass_only_flags_their_tools_accept() {
                     script.display()
                 );
             }
+            let calls_wayshot = line
+                .split(|c: char| c.is_whitespace() || "|(\\\"$".contains(c))
+                .any(|word| word == "wayshot");
+            assert!(
+                !calls_wayshot || line.contains("--no-config"),
+                "{} runs wayshot without --no-config: {line}",
+                script.display()
+            );
         }
     }
 }

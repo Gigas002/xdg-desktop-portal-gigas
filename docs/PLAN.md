@@ -274,7 +274,7 @@ Script contracts (each also in the README's "Script contracts"):
 | --------- | --------------- | ----------------------------- |
 | 3 | Release binary in scratch `HOME`/`XDG_*`: `--help`, `--version`, `--print-config`, `--check-config`, bad config exit 2 | — |
 | 4 | Release binary started against private `dbus-run-session` calling `OpenFile`, `SaveFile`, `SaveFiles`, and `Request.Close` with `examples/chooser.sh` and custom script | Cold startup (`--print-config` / `--check-config`) time and peak memory |
-| 6 | ScreenCast `CreateSession`/`SelectSources`/`Start`/`Session.Close` and the four new portals against a private `dbus-daemon` with fake scripts; the waycast preset by hand on Hyprland | — |
+| 6 | Release binary in a scratch `HOME`: `--check-config` with all 13 portals, `--print-config`, bad config exit 2, introspection of every interface on a private bus, clean `SIGTERM`; the real `xdg-desktop-portal` 1.22.1 frontend on a private bus driving ScreenCast (two sessions, restore token round trip, `Session.Close`), Account and Email into fake scripts; every preset against fake tools. Not done: the presets with the real tools on Hyprland (needs waycast installed and the live session) | — |
 | 5 | All 8 portals exercised end-to-end against private `dbus-daemon`, `sh -n` syntax validation across all 18 templates/presets, `--check-config` with enabled and disabled portals, and full `scripts/gates.sh` across all 3 feature levels | — |
 
 ## Progress

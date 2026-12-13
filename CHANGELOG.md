@@ -11,10 +11,20 @@ All notable changes to this project will be documented in this file.
   id), with restore tokens, hidden or embedded cursor, and `Session.Close`; template
   `examples/screencast.sh` and preset `screencast-waycast-tofi.sh` (waycast, wayshot,
   waysip, tofi).
-- `org.freedesktop.impl.portal.Email` (feature `email`): `ComposeEmail` hands recipients, subject, body and local attachments to `email.sh`; template `examples/email.sh` and preset `email-xdg-email.sh` (xdg-utils).
-- `org.freedesktop.impl.portal.Account` (feature `account`): `GetUserInformation` returns the `id`, `name` and `image` that `account.sh` shares; template `examples/account.sh` and preset `account-tofi.sh` (passwd name and `~/.face`).
-- `org.freedesktop.impl.portal.Print` (feature `print`): `PreparePrint` returns the settings `print.sh` chooses with a token; `Print` copies the document to a file and runs `print.sh` with the token's settings; template `examples/print.sh` and preset `print-lp.sh` (CUPS `lp`, tofi).
-- `org.freedesktop.impl.portal.Background` (feature `background`): `GetAppState`, `NotifyBackground` and the deprecated `EnableAutostart` through `background.sh`; template `examples/background.sh` and preset `background-hyprland.sh` (hyprctl, tofi, `~/.config/autostart`).
+- `org.freedesktop.impl.portal.Email` (feature `email`): `ComposeEmail` hands recipients,
+  subject, body and local attachments to `email.sh`; template `examples/email.sh` and preset
+  `email-xdg-email.sh` (xdg-utils).
+- `org.freedesktop.impl.portal.Account` (feature `account`): `GetUserInformation` returns
+  the `id`, `name` and `image` that `account.sh` shares; template `examples/account.sh` and
+  preset `account-tofi.sh` (passwd name and `~/.face`).
+- `org.freedesktop.impl.portal.Print` (feature `print`): `PreparePrint` returns the settings
+  `print.sh` chooses with a token; `Print` copies the document to a file and runs `print.sh`
+  with the token's settings; template `examples/print.sh` and preset `print-lp.sh` (CUPS
+  `lp`, tofi).
+- `org.freedesktop.impl.portal.Background` (feature `background`): `GetAppState`,
+  `NotifyBackground` and the deprecated `EnableAutostart` through `background.sh`; template
+  `examples/background.sh` and preset `background-hyprland.sh` (hyprctl, tofi,
+  `~/.config/autostart`).
 
 ## [0.2.0] - 2026-12-09
 

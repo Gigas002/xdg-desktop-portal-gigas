@@ -2,6 +2,8 @@
 
 #[cfg(feature = "access")]
 pub mod access;
+#[cfg(feature = "inhibit")]
+pub mod active;
 #[cfg(feature = "appchooser")]
 pub mod appchooser;
 #[cfg(any(
@@ -208,14 +210,14 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
     }
 
     #[cfg(feature = "inhibit")]
-    let active_inhibits = Arc::new(inhibit::ActiveInhibits::new());
+    let active_scripts = Arc::new(active::ActiveScripts::new());
 
     #[cfg(feature = "inhibit")]
     if settings.inhibit.enabled {
         let service = Arc::new(InhibitService::new(settings.inhibit.clone(), script_runner));
         builder = builder.serve_at(
             PORTAL_OBJECT_PATH,
-            inhibit::InhibitInterface::new(service, Arc::clone(&active_inhibits)),
+            inhibit::InhibitInterface::new(service, Arc::clone(&active_scripts)),
         );
     }
 
@@ -252,7 +254,7 @@ async fn serve_async(settings: &Settings) -> Result<(), CliError> {
     }
 
     #[cfg(feature = "inhibit")]
-    active_inhibits.cancel_and_wait().await;
+    active_scripts.cancel_and_wait().await;
 
     drop(conn);
     Ok(())

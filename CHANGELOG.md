@@ -14,6 +14,12 @@ All notable changes to this project will be documented in this file.
   app on `RequestInstallToken`; template `examples/dynamiclauncher.sh` and preset
   `dynamiclauncher-tofi.sh` (tokens only for `XDP_GIGAS_TRUSTED_APPS`).
 
+### Fixed
+
+- The tofi presets (access, account, appchooser, background, print, screencast, wallpaper)
+  no longer pass `--prompt-text`, which tofi-rs rejects, so they failed before showing a
+  menu; each menu entry now says what it asks.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

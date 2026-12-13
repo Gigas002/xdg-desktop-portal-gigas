@@ -16,10 +16,10 @@ if [ "${XDP_GIGAS_SHOW_PREVIEW:-0}" = "1" ]; then
     imgvwr "$path" >/dev/null 2>&1 &
     preview_pid=$!
 
-    choice="$(printf 'Apply\nCancel\n' | tofi --mode dmenu --prompt-text 'Apply wallpaper? ')" || choice="Cancel"
+    choice="$(printf 'Apply wallpaper\nCancel\n' | tofi --mode dmenu)" || choice="Cancel"
     kill "$preview_pid" 2>/dev/null || true
 
-    if [ "$choice" != "Apply" ]; then
+    if [ "$choice" != "Apply wallpaper" ]; then
         printf 'cancel\n' > "$out"
         exit 0
     fi

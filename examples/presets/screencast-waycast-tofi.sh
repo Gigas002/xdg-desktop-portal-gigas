@@ -83,7 +83,7 @@ menu="$(
             jq -r '.[] | "Window: \(.app_id) — \(.title) [\(.identifier)]"'
     fi
 )"
-choice="$(printf '%s\n' "$menu" | tofi --mode dmenu --prompt-text "Share: ")" || choice=""
+choice="$(printf '%s\n' "$menu" | tofi --mode dmenu)" || choice=""
 
 case "$choice" in
 "Monitor: "*)

@@ -258,3 +258,30 @@ enabled = false
         String::from_utf8_lossy(&check.stderr)
     );
 }
+
+/// Regression: the presets passed `--prompt-text`, which tofi-rs (the `tofi` they target)
+/// rejects, so every tofi menu failed before it showed. tofi-rs takes prompts and
+/// matching rules from its own config and theme only.
+#[test]
+fn shipped_scripts_pass_tofi_only_flags_tofi_rs_accepts() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut scripts: Vec<_> = fs::read_dir(&examples)
+        .expect("examples")
+        .chain(fs::read_dir(examples.join("presets")).expect("presets"))
+        .map(|entry| entry.expect("entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "sh"))
+        .collect();
+    scripts.sort();
+    assert!(scripts.len() > 20, "found {} scripts", scripts.len());
+    for script in scripts {
+        let text = fs::read_to_string(&script).expect("read script");
+        for flag in ["--prompt-text", "--require-match", "--placeholder-text"] {
+            assert!(
+                !text.contains(flag),
+                "{} passes {flag}, which tofi-rs rejects",
+                script.display()
+            );
+        }
+    }
+}
+

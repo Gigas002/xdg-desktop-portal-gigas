@@ -19,7 +19,7 @@ setting() {
 }
 
 pick_printer() {
-    lpstat -e | tofi --mode dmenu --prompt-text "Print ${XDP_GIGAS_TITLE:-} on: " || true
+    lpstat -e | tofi --mode dmenu || true
 }
 
 case "${XDP_GIGAS_MODE:-}" in

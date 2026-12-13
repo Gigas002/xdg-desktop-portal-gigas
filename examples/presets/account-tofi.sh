@@ -15,16 +15,17 @@ user="$(id -un)"
 name="$(getent passwd "$user" | cut -d: -f5 | cut -d, -f1)"
 [ -n "$name" ] || name="$user"
 
-app="${XDP_GIGAS_APP_ID:-An app}"
-prompt="$app wants your name"
+app="${XDP_GIGAS_APP_ID:-an app}"
+why=""
 if [ -n "${XDP_GIGAS_REASON:-}" ]; then
-    prompt="$prompt ($XDP_GIGAS_REASON)"
+    why=" ($XDP_GIGAS_REASON)"
 fi
 
-with_picture="Share $name and picture"
-without_picture="Share $name only"
-choice="$(printf '%s\n%s\n%s\n' "$with_picture" "$without_picture" "Don't share" |
-    tofi --mode dmenu --prompt-text "$prompt: ")" || choice=""
+# tofi shows no per-call prompt, so each entry names the app.
+with_picture="Share $name and picture with $app$why"
+without_picture="Share $name only with $app$why"
+choice="$(printf '%s\n%s\n%s\n' "$with_picture" "$without_picture" "Don't share with $app" |
+    tofi --mode dmenu)" || choice=""
 
 case "$choice" in
 "$with_picture" | "$without_picture")

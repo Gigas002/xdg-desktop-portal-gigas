@@ -35,7 +35,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
   variables and matching CLI flags.
 - **Generic templates + ready-to-use presets**: copy generic templates from [`examples/`](examples/)
   or drop in ready-to-use scripts from [`examples/presets/`](examples/presets/) (`yazi` +
-  `alacritty`, `wayshot` + `waysip`, `tofi`, `awww`/`hyprpaper` + `imgvwr`, `notred`,
+  `alacritty`, `wayshot` + `waysip`, `tofi` (tofi-rs), `awww`/`hyprpaper` + `imgvwr`, `notred`,
   `systemd-inhibit`, `waycast`, `xdg-email`, CUPS `lp`, `hyprctl`).
 - **Drop-in `Settings` replacement for `xdg-desktop-portal-gtk`**: serves
   `org.freedesktop.appearance` (`color-scheme`, `accent-color`, `contrast`) and arbitrary

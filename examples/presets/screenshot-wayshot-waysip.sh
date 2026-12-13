@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Preset: Screenshot using wayshot + waysip (with frozen selection).
+# Preset: Screenshot using wayshot + waysip, the screen frozen by wayfreeze while you select.
 #
 # Copy to ~/.config/xdg-desktop-portal-gigas/screenshot.sh and chmod +x.
 
@@ -13,7 +13,7 @@ out="${XDP_GIGAS_OUT:?XDP_GIGAS_OUT is required}"
 image_out="${XDP_GIGAS_IMAGE_OUT:?XDP_GIGAS_IMAGE_OUT is required}"
 
 if [ "${XDP_GIGAS_INTERACTIVE:-0}" = "1" ]; then
-    geom="$(waysip -d --freeze)" || {
+    geom="$(wayfreeze -- waysip -d)" || {
         : > "$out"
         exit 0
     }

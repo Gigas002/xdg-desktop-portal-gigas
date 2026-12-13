@@ -210,7 +210,7 @@ pub fn parse_screenshot_output(raw: &str) -> Result<Option<PathBuf>, CoreError> 
 ///
 /// Empty/whitespace-only output means the user cancelled (`Ok(None)`).
 ///
-/// Supported formats (matching `wayshot --color hex|hex-alpha|rgb|rgba` and raw triples):
+/// Supported formats (matching `waypicker -f hex|hexalpha|rgb|rgba` and raw triples):
 /// - `#RRGGBB`, `#RRGGBBAA`, `RRGGBB`, `RRGGBBAA`
 /// - `rgb(R, G, B)`, `rgba(R, G, B, A)` (integer `0..=255` or float `0.0..=1.0`)
 /// - `R G B` or `R, G, B` (integer `0..=255` or float `0.0..=1.0`)

@@ -127,7 +127,7 @@ fn example_config_and_example_scripts_are_valid() {
     let presets = [
         "filechooser-yazi-alacritty.sh",
         "screenshot-wayshot-waysip.sh",
-        "colorpicker-wayshot.sh",
+        "colorpicker-waypicker.sh",
         "appchooser-tofi.sh",
         "wallpaper-awww-imgvwr.sh",
         "wallpaper-hyprpaper-imgvwr.sh",
@@ -259,11 +259,12 @@ enabled = false
     );
 }
 
-/// Regression: the presets passed `--prompt-text`, which tofi-rs (the `tofi` they target)
-/// rejects, so every tofi menu failed before it showed. tofi-rs takes prompts and
-/// matching rules from its own config and theme only.
+/// Regression: the presets used flags the tools no longer take, so their menus and
+/// pickers failed before showing: `--prompt-text` (tofi-rs, the `tofi` they target, takes
+/// prompts from its own config and theme only), `waysip --freeze` (moved to `wayfreeze`)
+/// and `wayshot --color` (moved to `waypicker`).
 #[test]
-fn shipped_scripts_pass_tofi_only_flags_tofi_rs_accepts() {
+fn shipped_scripts_pass_only_flags_their_tools_accept() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let mut scripts: Vec<_> = fs::read_dir(&examples)
         .expect("examples")
@@ -273,14 +274,29 @@ fn shipped_scripts_pass_tofi_only_flags_tofi_rs_accepts() {
         .collect();
     scripts.sort();
     assert!(scripts.len() > 20, "found {} scripts", scripts.len());
+    let rejected = [
+        ("tofi", "--prompt-text"),
+        ("tofi", "--require-match"),
+        ("tofi", "--placeholder-text"),
+        ("waysip", "--freeze"),
+        ("wayshot", "--color"),
+    ];
     for script in scripts {
         let text = fs::read_to_string(&script).expect("read script");
-        for flag in ["--prompt-text", "--require-match", "--placeholder-text"] {
-            assert!(
-                !text.contains(flag),
-                "{} passes {flag}, which tofi-rs rejects",
-                script.display()
-            );
+        for line in text
+            .lines()
+            .filter(|line| !line.trim_start().starts_with('#'))
+        {
+            for (tool, flag) in rejected {
+                let calls_tool = line
+                    .split(|c: char| c.is_whitespace() || "|(\"$".contains(c))
+                    .any(|word| word == tool);
+                assert!(
+                    !(calls_tool && line.contains(flag)),
+                    "{} passes {flag} to {tool}, which no longer accepts it: {line}",
+                    script.display()
+                );
+            }
         }
     }
 }

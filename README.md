@@ -13,7 +13,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
 | Portal interface | Cargo feature | Default script(s) | Included preset(s) |
 | --- | --- | --- | --- |
 | `org.freedesktop.impl.portal.FileChooser` (`OpenFile`, `SaveFile`, `SaveFiles`) | `filechooser` | `chooser.sh` | `filechooser-yazi-alacritty.sh` |
-| `org.freedesktop.impl.portal.Screenshot` (`Screenshot`, `PickColor`) | `screenshot` | `screenshot.sh`, `colorpicker.sh` | `screenshot-wayshot-waysip.sh`, `colorpicker-wayshot.sh` |
+| `org.freedesktop.impl.portal.Screenshot` (`Screenshot`, `PickColor`) | `screenshot` | `screenshot.sh`, `colorpicker.sh` | `screenshot-wayshot-waysip.sh`, `colorpicker-waypicker.sh` |
 | `org.freedesktop.impl.portal.AppChooser` (`ChooseApplication`, `UpdateChoices`) | `appchooser` | `appchooser.sh` | `appchooser-tofi.sh` |
 | `org.freedesktop.impl.portal.Wallpaper` (`SetWallpaperURI`) | `wallpaper` | `wallpaper.sh` | `wallpaper-awww-imgvwr.sh`, `wallpaper-hyprpaper-imgvwr.sh` |
 | `org.freedesktop.impl.portal.Notification` (`AddNotification`, `RemoveNotification`, `ActionInvoked`) | `notification` | `notification.sh` | `notification-notred.sh` |
@@ -35,7 +35,7 @@ has an independent runtime `enabled = true | false` toggle in `config.toml`:
   variables and matching CLI flags.
 - **Generic templates + ready-to-use presets**: copy generic templates from [`examples/`](examples/)
   or drop in ready-to-use scripts from [`examples/presets/`](examples/presets/) (`yazi` +
-  `alacritty`, `wayshot` + `waysip`, `tofi` (tofi-rs), `awww`/`hyprpaper` + `imgvwr`, `notred`,
+  `alacritty`, `wayshot` + `waysip` + `wayfreeze`, `waypicker`, `tofi` (tofi-rs), `awww`/`hyprpaper` + `imgvwr`, `notred`,
   `systemd-inhibit`, `waycast`, `xdg-email`, CUPS `lp`, `hyprctl`).
 - **Drop-in `Settings` replacement for `xdg-desktop-portal-gtk`**: serves
   `org.freedesktop.appearance` (`color-scheme`, `accent-color`, `contrast`) and arbitrary

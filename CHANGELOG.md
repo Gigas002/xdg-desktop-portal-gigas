@@ -19,6 +19,11 @@ All notable changes to this project will be documented in this file.
 - The tofi presets (access, account, appchooser, background, print, screencast, wallpaper)
   no longer pass `--prompt-text`, which tofi-rs rejects, so they failed before showing a
   menu; each menu entry now says what it asks.
+- The screenshot preset froze the screen with `waysip --freeze` and the color picker read
+  the pixel with `wayshot --color`; both flags left those tools when they were split, so
+  both presets cancelled at once. They now use `wayfreeze -- waysip -d` and
+  `waysip -p | waypicker -f hex`; `colorpicker-wayshot.sh` is now
+  `colorpicker-waypicker.sh`.
 
 ## [0.3.0] - 2026-12-13
 

@@ -1,10 +1,18 @@
 use std::collections::BTreeMap;
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
-
-use xdg_desktop_portal_gigas_core::filechooser::{ChooserMode, ScriptContext};
+use std::ffi::OsString;
+use std::path::PathBuf;
 
 use super::*;
+
+/// `sh -c body`: no script file to write, so no exec can meet a write handle another
+/// test thread's fork briefly holds (`ETXTBSY`).
+fn shell(body: &str) -> ScriptInvocation {
+    ScriptInvocation {
+        script: PathBuf::from("/bin/sh"),
+        args: vec![OsString::from("-c"), OsString::from(body)],
+        env: BTreeMap::new(),
+    }
+}
 
 #[test]
 fn cancels_running_script_immediately_when_token_fires() {
@@ -15,31 +23,11 @@ fn cancels_running_script_immediately_when_token_fires() {
 
     let dir = tempfile::tempdir().expect("tempdir");
     let started_marker = dir.path().join("started");
-    let script = dir.path().join("wait.sh");
-    // Touch marker file, then block reading from a FIFO/cat until killed (no fixed short sleep).
-    fs::write(
-        &script,
-        format!(
-            "#!/bin/sh\n: > '{}'\nexec sleep 60\n",
-            started_marker.display()
-        ),
-    )
-    .expect("write script");
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
-
-    let ctx = ScriptContext {
-        mode: ChooserMode::Open,
-        multiple: false,
-        directory: false,
-        path: dir.path(),
-        out_file: &dir.path().join("out"),
-        title: "Cancel test",
-        app_id: "org.test.Cancel",
-        current_name: None,
-        accept_label: None,
-        debug: false,
-    };
-    let inv = ScriptInvocation::build(script, &ctx, &BTreeMap::new()).expect("inv");
+    // Touch the marker, then block until killed (no fixed short sleep).
+    let inv = shell(&format!(
+        ": > '{}'\nexec sleep 60",
+        started_marker.display()
+    ));
 
     let cancel = CancelToken::new();
     let cancel_trigger = cancel.clone();
@@ -49,6 +37,7 @@ fn cancels_running_script_immediately_when_token_fires() {
 
     // Wait deterministically for the marker file to appear (script started), then cancel.
     while !started_marker.exists() {
+        assert!(!handle.is_finished(), "the script ended before it started");
         std::thread::yield_now();
     }
     cancel_trigger.cancel();
@@ -66,20 +55,7 @@ fn tokio_runner_drains_verbose_stderr_without_sigpipe_and_bounds_capture() {
         .build()
         .expect("runtime");
 
-    let dir = tempfile::tempdir().expect("tempdir");
-    let script = dir.path().join("noisy.sh");
-    fs::write(
-        &script,
-        "#!/bin/sh\nset -eu\ndd if=/dev/zero bs=1024 count=128 2>/dev/null | tr '\\0' 'x' >&2\n",
-    )
-    .expect("write script");
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
-
-    let inv = ScriptInvocation {
-        script,
-        args: Vec::new(),
-        env: BTreeMap::new(),
-    };
+    let inv = shell("set -eu\ndd if=/dev/zero bs=1024 count=128 2>/dev/null | tr '\\0' 'x' >&2");
     let runner = TokioScriptRunner::new(rt.handle().clone());
     let outcome = runner.run(&inv, &CancelToken::new()).expect("runner ok");
     assert!(

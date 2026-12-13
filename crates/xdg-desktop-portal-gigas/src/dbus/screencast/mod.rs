@@ -237,9 +237,11 @@ impl ScreenCastInterface {
             active.remove(active_id);
             if exited {
                 tracing::info!(session = %session_handle, "screencast script exited; closing the session");
-                let _ = ScreenCastSession::closed(session_ref.signal_emitter()).await;
-                let server = session_ref.signal_emitter().connection().object_server();
+                // Gone before Closed is announced, so no one reacting to it finds it.
+                let emitter = session_ref.signal_emitter().clone();
+                let server = emitter.connection().object_server();
                 let _ = server.remove::<ScreenCastSession, _>(&session_handle).await;
+                let _ = ScreenCastSession::closed(&emitter).await;
             }
         });
 

@@ -37,6 +37,15 @@ Asked for milestone 6 (2026-12-13; Hyprland is the main compositor):
   added (far from cheap, or needing a compositor daemon): `RemoteDesktop`, `Clipboard`,
   `InputCapture`, `GlobalShortcuts`, `Secret`, `Usb`.
 
+Asked for milestone 7 (2026-12-13; replace xdg-desktop-portal-gtk):
+- **Lockdown**: a static `[lockdown]` section in `config.toml`, seven booleans, all `false`
+  (nothing locked) by default; no script, read at startup.
+- **DynamicLauncher**: `dynamiclauncher.sh` confirms a launcher (`PrepareInstall`) and
+  decides per app whether it gets an install token (`RequestInstallToken`); the preset is
+  tofi, pre-filled with the suggested name (Enter accepts, typing renames, Esc cancels).
+- **Live check**: on the user's Hyprland session, with `portals.conf` routed to gigas
+  (hyprland keeps `GlobalShortcuts` and `InputCapture`), kept active afterwards.
+
 Chosen (details in [DECISIONS.md](DECISIONS.md)):
 - Gate each portal behind a Cargo feature (`filechooser` in `default`) so future portals
   can be enabled or omitted independently.
@@ -267,6 +276,23 @@ Script contracts (each also in the README's "Script contracts"):
   template and `print-lp.sh` preset.
 - [x] 6.6 Background (`GetAppState`, `NotifyBackground`, `EnableAutostart`), template and
   `background-hyprland.sh` preset.
+
+### 7. `Lockdown` and `DynamicLauncher`: every interface xdg-desktop-portal-gtk offers
+
+Script contract (also in the README's "Script contracts"):
+- `dynamiclauncher.sh`: `XDP_GIGAS_MODE=prepare` gets `XDP_GIGAS_APP_ID`,
+  `XDP_GIGAS_NAME` (the suggested name), `XDP_GIGAS_LAUNCHER_TYPE`
+  (`application`|`webapp`), `XDP_GIGAS_TARGET` (a web app's URI), `XDP_GIGAS_EDITABLE_NAME`
+  (`1`|`0`) and `XDP_GIGAS_ICON_FILE` (the icon's bytes, when the icon is an image), and
+  writes the launcher's name to `$XDP_GIGAS_OUT` (empty: cancelled; a name it may not edit
+  stays the suggested one). `XDP_GIGAS_MODE=token` gets `XDP_GIGAS_APP_ID` and writes
+  `allow` to give that app an install token (anything else denies it).
+
+- [ ] 7.1 Lockdown: the seven `disable-*` properties from `[lockdown]`, across the crates.
+- [ ] 7.2 DynamicLauncher (`PrepareInstall`, `RequestInstallToken`,
+  `SupportedLauncherTypes`), template and `dynamiclauncher-tofi.sh` preset.
+- [ ] 7.3 Live check on Hyprland: the presets with the real tools, through the user's
+  session's `xdg-desktop-portal`.
 
 ## Verification
 

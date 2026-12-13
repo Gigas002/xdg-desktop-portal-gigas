@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Added
 
 - `org.freedesktop.impl.portal.Lockdown` (feature `lockdown`): the seven `disable-*`

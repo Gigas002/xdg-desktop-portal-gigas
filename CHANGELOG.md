@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Tags no longer publish to crates.io for now: a release is on GitHub only.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
